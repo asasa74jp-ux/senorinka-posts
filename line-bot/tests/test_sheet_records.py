@@ -102,3 +102,12 @@ def test_session_roundtrip_survives_restart():
     restarted.delete_session("U1")
     assert len(ws.values) == 1
     assert SheetRecords(src).get_session("U1") is None
+
+
+def test_receipt_headers_use_labels():
+    src = Src()
+    rec = SheetRecords(src)
+    rec.append_receipt(1, "U1", ["X", "さくら 1990/1/1"], datetime(2026, 12, 7, tzinfo=JST), ["流入元", "ご本人"])
+    ws = src.spreadsheet.tabs["受付記録"]
+    assert ws.values[0] == ["日時", "受付番号", "ユーザーID", "流入元", "ご本人"]
+    assert ws.values[1][3:] == ["X", "さくら 1990/1/1"]

@@ -39,6 +39,7 @@ class Question:
     order: int
     text: str
     choices: list[str]
+    label: str = ""  # 記録するときの列名（空なら「回答1」などになる）
 
 
 @dataclass
@@ -130,8 +131,14 @@ def parse_content(tables: Tables, defaults: Tables | None = None) -> Content:
             continue
         order = _to_int(_cell(row, "順番"))
         choices = split_items(_cell(row, "選択肢"))
-        questions.append(Question(order=order if order is not None else 1000 + i, text=text, choices=choices))
+        questions.append(Question(order=order if order is not None else 1000 + i, text=text,
+                                  choices=choices, label=_cell(row, "記録名")))
     questions.sort(key=lambda q: q.order)
+    used: set[str] = set()
+    for i, q in enumerate(questions):
+        if not q.label or q.label in used or q.label in ("日時", "受付番号", "ユーザーID"):
+            q.label = f"回答{i + 1}"
+        used.add(q.label)
 
     import unicodedata
 

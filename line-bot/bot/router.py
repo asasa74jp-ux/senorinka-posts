@@ -219,7 +219,8 @@ class Router:
 
         receipts = self.records.list_receipts()
         number = max((r.number for r in receipts), default=0) + 1
-        self.records.append_receipt(number, user_id, answers, now_jst())
+        labels = [q.label for q in content.questions]
+        self.records.append_receipt(number, user_id, answers, now_jst(), labels)
         self.records.delete_session(user_id)
 
         done = content.text("診断_受付完了").replace("{受付番号}", str(number))

@@ -1,10 +1,11 @@
+from conftest import test_tables as fresh_tables
 from bot.content import ContentStore, load_default_tables, parse_content
 from bot.records import MemoryRecords
 from bot.router import Router
 
 
 def make(tables=None, open_diagnosis=True):
-    tables = tables or load_default_tables()
+    tables = tables or fresh_tables()
     if open_diagnosis:
         for row in tables["設定"]:
             if row["項目"] == "診断の受付":
@@ -31,7 +32,7 @@ def test_greeting_with_buttons():
 
 
 def test_greeting_without_buttons():
-    tables = load_default_tables()
+    tables = fresh_tables()
     for row in tables["設定"]:
         if row["項目"] == "あいさつのボタン":
             row["値"] = "なし"
@@ -48,7 +49,7 @@ def test_text_rule_exact():
 
 
 def test_text_rule_contains_and_operator_added_rows():
-    tables = load_default_tables()
+    tables = fresh_tables()
     add_rule(tables, キーワード="鑑定", 一致方法="含む", 返す文面="鑑定のご案内です")
     add_rule(tables, キーワード="ありがとう", 返す文面="こちらこそ")
     r, _ = make(tables)
@@ -58,14 +59,14 @@ def test_text_rule_contains_and_operator_added_rows():
 
 
 def test_contains_action_rule():
-    tables = load_default_tables()
+    tables = fresh_tables()
     add_rule(tables, キーワード="おみくじ", 一致方法="含む", 動作="おみくじ")
     r, _ = make(tables)
     assert r.handle_text("u1", "おみくじひきたい")[0].quick_replies[:2] == ["1", "2"]
 
 
 def test_renamed_trigger_keyword():
-    tables = load_default_tables()
+    tables = fresh_tables()
     tables["キーワード応答"][0]["キーワード"] = "月夜おみくじ"
     r, _ = make(tables)
     assert r.handle_text("u1", "おみくじ") == []
@@ -73,7 +74,7 @@ def test_renamed_trigger_keyword():
 
 
 def test_keywords_inside_diagnosis_are_answers():
-    tables = load_default_tables()
+    tables = fresh_tables()
     add_rule(tables, キーワード="彼", 一致方法="含む", 返す文面="キーワード応答")
     r, _ = make(tables)
     r.handle_text("u1", "診断")
@@ -95,7 +96,7 @@ def test_fullwidth_keyword():
 
 
 def test_banned_word_warnings():
-    tables = load_default_tables()
+    tables = fresh_tables()
     tables["文面"][0]["文面"] = "必ず連絡が来ます"
     tables["おみくじ"][2]["本文"] = "絶対に大丈夫"
     add_rule(tables, キーワード="x", 返す文面="今すぐ行動しないと")
@@ -106,7 +107,7 @@ def test_banned_word_warnings():
 
 
 def test_check_results_reported_only_on_change():
-    tables = load_default_tables()
+    tables = fresh_tables()
     reports = []
 
     class Src:

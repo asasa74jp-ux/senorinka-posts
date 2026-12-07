@@ -3,13 +3,14 @@ from datetime import timedelta
 import pytest
 
 from bot import records as records_mod
+from conftest import test_tables as fresh_tables
 from bot.content import ContentStore, load_default_tables
 from bot.records import MemoryRecords
 from bot.router import Router
 
 
 def make(settings=None, tables=None):
-    tables = tables or load_default_tables()
+    tables = tables or fresh_tables()
     rows = {r["項目"]: r for r in tables["設定"]}
     for k, v in {"診断の受付": "受付中", **(settings or {})}.items():
         rows[k]["値"] = v
@@ -30,7 +31,7 @@ def answer_all(r, user="u1"):
 
 
 def test_switch_off_by_default():
-    tables = load_default_tables()
+    tables = fresh_tables()
 
     class Src:
         def read_tables(self):
@@ -157,7 +158,7 @@ def test_session_expires(monkeypatch):
 
 
 def test_question_sheet_edit_changes_count():
-    tables = load_default_tables()
+    tables = fresh_tables()
     tables["診断質問"] = [
         {"順番": "2", "質問文": "二問目", "選択肢": "", "説明": ""},
         {"順番": "1", "質問文": "一問目", "選択肢": "A／B\nC", "説明": ""},
@@ -171,7 +172,7 @@ def test_question_sheet_edit_changes_count():
 
 
 def test_switch_change_reflected_within_30_seconds():
-    tables = load_default_tables()
+    tables = fresh_tables()
 
     class Src:
         def read_tables(self):
@@ -202,3 +203,22 @@ def test_record_failure_returns_error_text():
 def test_switch_off_values(value):
     r, _, _ = make({"診断の受付": value})
     assert "お休み" in r.handle_text("u1", "診断")[0].text
+
+
+def test_labels_recorded_with_fallback():
+    r, recs, _ = make()
+    answer_all(r)
+    assert recs.receipts[0]["項目"] == ["関係", "回答2", "知りたいこと"]
+
+
+def test_default_questions_are_six_with_labels():
+    from bot.content import parse_content
+    c = parse_content(load_default_tables())
+    assert len(c.questions) == 6
+    assert c.questions[0].choices == ["X", "Threads", "note", "Instagram", "その他"]
+    assert [q.label for q in c.questions][:3] == ["流入元", "ご本人（お名前・生年月日）", "お相手様（お名前・生年月日）"]
+
+
+def test_muryou_kantei_keyword_starts_reception():
+    r, _, _ = make()
+    assert r.handle_text("u1", "無料鑑定")[1].text.startswith("今、彼とは")

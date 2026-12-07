@@ -26,6 +26,12 @@ def now_jst() -> datetime:
     return datetime.now(JST)
 
 
+def answer_labels(answers: list[str], labels: list[str] | None) -> list[str]:
+    """回答ごとの列名。質問の「記録名」が無いところは「回答1」などにする。"""
+    labels = labels or []
+    return [labels[i] if i < len(labels) and labels[i] else f"回答{i + 1}" for i in range(len(answers))]
+
+
 @dataclass
 class Session:
     """診断の途中経過。next_index は「いま答えを待っている質問」の位置（0始まり）。"""
@@ -49,9 +55,11 @@ class MemoryRecords:
     def list_receipts(self) -> list[Receipt]:
         return [Receipt(r["受付番号"], r["ユーザーID"]) for r in self.receipts]
 
-    def append_receipt(self, number: int, user_id: str, answers: list[str], at: datetime) -> None:
+    def append_receipt(self, number: int, user_id: str, answers: list[str], at: datetime,
+                       labels: list[str] | None = None) -> None:
         self.receipts.append({"日時": at.strftime(TIME_FORMAT), "受付番号": number,
-                              "ユーザーID": user_id, "回答": list(answers)})
+                              "ユーザーID": user_id, "回答": list(answers),
+                              "項目": answer_labels(answers, labels)})
 
     def get_session(self, user_id: str) -> Session | None:
         return self.sessions.get(user_id)
@@ -113,10 +121,11 @@ class SheetRecords:
             receipts.append(Receipt(n, user))
         return receipts
 
-    def append_receipt(self, number: int, user_id: str, answers: list[str], at: datetime) -> None:
+    def append_receipt(self, number: int, user_id: str, answers: list[str], at: datetime,
+                       labels: list[str] | None = None) -> None:
         ws = self._worksheet(RECEIPT_TAB, RECEIPT_BASE_HEADERS)
         headers = ws.row_values(1)
-        answer_headers = [f"回答{i + 1}" for i in range(len(answers))]
+        answer_headers = answer_labels(answers, labels)
         missing = [h for h in RECEIPT_BASE_HEADERS + answer_headers if h not in headers]
         if missing:
             headers = headers + missing
