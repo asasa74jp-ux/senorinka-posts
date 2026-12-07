@@ -56,8 +56,11 @@ def parse_limit(value: str) -> int:
 
 
 class Router:
-    def __init__(self, store: ContentStore, state: MemoryState | None = None, records=None):
+    def __init__(self, store: ContentStore, state: MemoryState | None = None, records=None,
+                 on_receipt=None):
         self.store = store
+        # 受付が完了したときに呼ぶ処理（Notionへの追加など）。受付そのものとは切り離す
+        self.on_receipt = on_receipt
         self.state = state or MemoryState()
         self.records = records if records is not None else MemoryRecords()
         # 受付番号の重複・上限超えを防ぐため、診断の処理は1人ずつ順番に行う
@@ -220,7 +223,13 @@ class Router:
         receipts = self.records.list_receipts()
         number = max((r.number for r in receipts), default=0) + 1
         labels = [q.label for q in content.questions]
-        self.records.append_receipt(number, user_id, answers, now_jst(), labels)
+        at = now_jst()
+        self.records.append_receipt(number, user_id, answers, at, labels)
+        if self.on_receipt is not None:
+            try:
+                self.on_receipt(number, user_id, answers, labels, [q.text for q in content.questions], at)
+            except Exception:  # noqa: BLE001 - Notion側の不調で受付を失敗扱いにしない
+                log.exception("受付後の処理（Notionなど）でエラーが起きました")
         self.records.delete_session(user_id)
 
         done = content.text("診断_受付完了").replace("{受付番号}", str(number))

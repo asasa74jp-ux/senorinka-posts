@@ -50,7 +50,14 @@ def build_store_and_records():
 app = Flask(__name__)
 store, records, sheet_source = build_store_and_records()
 store.get()  # 起動時に一度読み込む（シートの足りないタブもここで自動作成される）
-router = Router(store, records=records)
+notion_sink = None
+if os.environ.get("NOTION_TOKEN", "").strip() and os.environ.get("NOTION_DATABASE_ID", "").strip():
+    from bot.notion import NotionSink
+
+    notion_sink = NotionSink(os.environ["NOTION_TOKEN"].strip(), os.environ["NOTION_DATABASE_ID"])
+    log.info("受付の完了をNotionにも追加します")
+router = Router(store, records=records,
+                on_receipt=notion_sink.add_in_background if notion_sink else None)
 
 channel_secret = os.environ.get("LINE_CHANNEL_SECRET", "")
 access_token = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "")
@@ -93,7 +100,7 @@ def status():
     """運用者向けの接続チェック。鍵の値は表示しない。"""
     from bot.status import diagnose
 
-    lines = diagnose(sheet_source)
+    lines = diagnose(sheet_source, notion_sink)
     if lines[1].startswith("結果：すべてOK"):
         store.refresh()  # 直った直後にすぐ文面を読み直す
     return "\n".join(lines), 200, {"Content-Type": "text/plain; charset=utf-8",

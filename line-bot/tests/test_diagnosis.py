@@ -95,12 +95,12 @@ def test_limit_reached_while_answering():
     assert len(recs.receipts) == 1
 
 
-def test_default_limit_is_20():
+def test_default_limit_is_50():
     r, recs, _ = make()
-    for i in range(20):
+    for i in range(50):
         answer_all(r, f"u{i}")
     assert "締め切りました" in r.handle_text("x", "診断")[0].text
-    assert len(recs.receipts) == 20
+    assert len(recs.receipts) == 50
 
 
 def test_invalid_limit_closes():

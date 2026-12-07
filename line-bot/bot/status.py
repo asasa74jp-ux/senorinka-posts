@@ -29,7 +29,7 @@ def _api_error_message(exc) -> tuple[int | None, str]:
     return status, message[:300]
 
 
-def diagnose(source) -> list[str]:
+def diagnose(source, notion=None) -> list[str]:
     lines = ["■ 接続チェック", ""]
     ok = True
 
@@ -110,6 +110,35 @@ def diagnose(source) -> list[str]:
         except Exception as exc:  # noqa: BLE001
             ok = False
             lines.append(f"  ×　接続できませんでした：{type(exc).__name__}")
+    lines.append("")
+
+    # 4. Notion（任意）
+    lines.append("【4】Notion（無料鑑定 受付データベース）")
+    if notion is None:
+        has_token = bool(os.environ.get("NOTION_TOKEN", "").strip())
+        has_db = bool(os.environ.get("NOTION_DATABASE_ID", "").strip())
+        if not has_token and not has_db:
+            lines.append("  －　未設定です（Notionには追加せず、スプレッドシートだけに保存します）")
+        else:
+            ok = False
+            missing = "NOTION_TOKEN" if not has_token else "NOTION_DATABASE_ID"
+            lines.append(f"  ×　{missing} が見つかりません（名前の打ち間違い、または値が空）")
+    else:
+        try:
+            db = notion.fetch_database()
+            title = "".join(t.get("plain_text", "") for t in db.get("title", []))
+            lines.append(f"  OK　データベース「{title}」につながりました")
+            notion._schema = db.get("properties", {})
+        except Exception as exc:  # noqa: BLE001
+            ok = False
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            lines.append(f"  ×　Notionにつながりません（{status or type(exc).__name__}）")
+            if status == 401:
+                lines.append("     → NOTION_TOKEN が違います。インテグレーションの鍵を貼り直してください")
+            elif status in (403, 404):
+                lines.append("     → データベースがBotに共有されていません。データベース右上の「…」→")
+                lines.append("       「接続」（コネクト）から、作ったインテグレーションを追加してください。")
+                lines.append("       NOTION_DATABASE_ID が違う可能性もあります")
     lines.append("")
 
     lines.insert(1, "結果：すべてOKです" if ok else "結果：×の項目を直してください（直したら、このページを開き直すだけでOK）")
