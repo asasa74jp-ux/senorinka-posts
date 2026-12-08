@@ -45,7 +45,7 @@ def diagnose(source, notion=None) -> list[str]:
     similar = sorted(
         k for k in os.environ
         if k not in REQUIRED and any(w in k.upper() for w in WATCH_WORDS)
-        and not k.startswith(("RENDER", "PYTHON", "GUNICORN", "KUBERNETES"))
+        and not k.startswith(("RENDER", "PYTHON", "GUNICORN", "KUBERNETES", "NOTION_"))
     )
     sid = os.environ.get("SPREADSHEET_ID", "")
     if sid.strip():

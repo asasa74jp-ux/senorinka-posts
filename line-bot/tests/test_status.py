@@ -80,3 +80,9 @@ def test_spreadsheet_id_masked_and_url_detected(monkeypatch):
     text = "\n".join(diagnose(None))
     assert "1AbC…DEFG（44文字）" in text and "混じって" not in text
     assert "defghijklmnop" not in text
+
+
+def test_notion_variables_not_reported_as_typos(monkeypatch):
+    setenv(monkeypatch, NOTION_TOKEN="x", NOTION_DATABASE_ID="y")
+    similar = [l for l in diagnose(None) if "似た名前" in l]
+    assert not any("NOTION_" in l for l in similar)
