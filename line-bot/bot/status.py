@@ -50,9 +50,12 @@ def diagnose(source, notion=None) -> list[str]:
     sid = os.environ.get("SPREADSHEET_ID", "")
     if sid.strip():
         shown = sid.strip()
-        masked = f"{shown[:4]}…{shown[-4:]}" if len(shown) > 8 else shown
-        lines.append(f"  　SPREADSHEET_ID の中身：{masked}（{len(shown)}文字）"
-                     "　← シートのURLの /d/ と /edit の間と、最初と最後の4文字・文字数が同じか見比べてください")
+        if len(shown) >= 20:
+            lines.append(f"  　SPREADSHEET_ID の中身：{shown[:4]}…{shown[-4:]}（{len(shown)}文字）"
+                         "　← シートのURLの /d/ と /edit の間と、最初と最後の4文字・文字数が同じか見比べてください")
+        else:
+            ok = False
+            lines.append(f"  ×　SPREADSHEET_ID が短すぎます（{len(shown)}文字。ふつうは40文字ほど）。貼り直してください")
         if sid != shown:
             ok = False
             lines.append("  ×　SPREADSHEET_ID の前後に空白や改行が入っています。貼り直してください")
