@@ -45,7 +45,7 @@ def diagnose(source, notion=None) -> list[str]:
     similar = sorted(
         k for k in os.environ
         if k not in REQUIRED and any(w in k.upper() for w in WATCH_WORDS)
-        and not k.startswith(("RENDER", "PYTHON", "GUNICORN"))
+        and not k.startswith(("RENDER", "PYTHON", "GUNICORN", "KUBERNETES"))
     )
     if similar:
         lines.append("  ※ 似た名前の環境変数があります（打ち間違いかもしれません）：" + "、".join(similar))

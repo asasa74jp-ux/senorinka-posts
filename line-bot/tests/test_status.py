@@ -65,3 +65,8 @@ def test_not_shared(monkeypatch):
            SPREADSHEET_ID="x", GOOGLE_SERVICE_ACCOUNT_JSON=KEY)
     text = "\n".join(diagnose(Src(gspread.SpreadsheetNotFound())))
     assert "line-bot@p.iam.gserviceaccount.com が入っていない" in text
+
+
+def test_platform_variables_not_reported_as_typos(monkeypatch):
+    setenv(monkeypatch, KUBERNETES_SERVICE_HOST="10.0.0.1")
+    assert "KUBERNETES" not in "\n".join(diagnose(None))
