@@ -60,8 +60,8 @@ if os.environ.get("NOTION_TOKEN", "").strip() and os.environ.get("NOTION_DATABAS
 router = Router(store, records=records,
                 on_receipt=notion_sink.add_in_background if notion_sink else None)
 
-channel_secret = os.environ.get("LINE_CHANNEL_SECRET", "")
-access_token = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "")
+channel_secret = os.environ.get("LINE_CHANNEL_SECRET", "").strip()
+access_token = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "").strip()
 if not channel_secret or not access_token:
     log.warning("LINE_CHANNEL_SECRET / LINE_CHANNEL_ACCESS_TOKEN が未設定です")
 handler = WebhookHandler(channel_secret or "unset")
