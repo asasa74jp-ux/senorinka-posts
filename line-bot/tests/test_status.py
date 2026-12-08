@@ -40,10 +40,10 @@ def setenv(monkeypatch, **env):
 
 def test_all_ok_and_no_secret_shown(monkeypatch):
     setenv(monkeypatch, LINE_CHANNEL_SECRET="s1", LINE_CHANNEL_ACCESS_TOKEN="t1",
-           SPREADSHEET_ID="sid", GOOGLE_SERVICE_ACCOUNT_JSON=KEY)
+           SPREADSHEET_ID="1AbCsheetidsheetidsheetidsheetidsheetidXyZ9", GOOGLE_SERVICE_ACCOUNT_JSON=KEY)
     text = "\n".join(diagnose(Src()))
     assert "結果：すべてOK" in text and "タブ：設定、おみくじ" in text
-    for secret in ("SECRETVALUE", "s1", "t1", "sid"):
+    for secret in ("SECRETVALUE", "s1", "t1", "sheetidsheet"):
         assert f"：{secret}" not in text and secret not in text.replace("せのりんか", "")
 
 
