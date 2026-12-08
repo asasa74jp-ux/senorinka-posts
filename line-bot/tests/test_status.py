@@ -86,3 +86,48 @@ def test_notion_variables_not_reported_as_typos(monkeypatch):
     setenv(monkeypatch, NOTION_TOKEN="x", NOTION_DATABASE_ID="y")
     similar = [l for l in diagnose(None) if "似た名前" in l]
     assert not any("NOTION_" in l for l in similar)
+
+
+def test_line_check(monkeypatch):
+    from types import SimpleNamespace
+
+    import linebot.v3.messaging as m
+    from bot import activity
+    from bot.status import _check_line
+
+    class FakeApi:
+        def __init__(self, client):
+            pass
+
+        def get_bot_info(self):
+            return SimpleNamespace(display_name="せのりんか（テスト）", basic_id="@123abc")
+
+        def get_webhook_endpoint(self):
+            return SimpleNamespace(endpoint="https://x.onrender.com/callback", active=False)
+
+    monkeypatch.setattr(m, "MessagingApi", FakeApi)
+    activity.record("受信")
+    activity.record("署名エラー")
+    lines = []
+    ok = _check_line(lines, m.Configuration(access_token="t"), "https://x.onrender.com/callback")
+    text = "\n".join(lines)
+    assert not ok
+    assert "せのりんか（テスト）" in text and "OK　Webhook URL" in text
+    assert "「Webhookの利用」がオフ" in text and "LINE_CHANNEL_SECRET が" in text
+
+
+def test_line_check_bad_token(monkeypatch):
+    import linebot.v3.messaging as m
+    from bot.status import _check_line
+
+    class FakeApi:
+        def __init__(self, client):
+            pass
+
+        def get_bot_info(self):
+            raise m.ApiException(status=401)
+
+    monkeypatch.setattr(m, "MessagingApi", FakeApi)
+    lines = []
+    assert not _check_line(lines, m.Configuration(access_token="t"), "u")
+    assert "正しくありません（401）" in "\n".join(lines)

@@ -24,6 +24,7 @@ from linebot.v3.messaging import (
 )
 from linebot.v3.webhooks import FollowEvent, MessageEvent, TextMessageContent
 
+from bot import activity
 from bot.content import ContentStore, JsonSource, load_default_tables
 from bot.records import MemoryRecords
 from bot.router import Reply, Router
@@ -83,10 +84,15 @@ def send_replies(reply_token: str, replies: list[Reply]) -> None:
     messages = [to_line_message(r) for r in replies if r.text.strip()][:5]  # 1回の返信は最大5通
     if not messages:
         return
-    with ApiClient(line_config) as api_client:
-        MessagingApi(api_client).reply_message(
-            ReplyMessageRequest(replyToken=reply_token, messages=messages)
-        )
+    try:
+        with ApiClient(line_config) as api_client:
+            MessagingApi(api_client).reply_message(
+                ReplyMessageRequest(replyToken=reply_token, messages=messages)
+            )
+    except Exception as exc:
+        activity.record("返信エラー", str(getattr(exc, "status", "") or type(exc).__name__))
+        raise
+    activity.record("返信成功")
 
 
 @app.get("/health")
@@ -100,7 +106,8 @@ def status():
     """運用者向けの接続チェック。鍵の値は表示しない。"""
     from bot.status import diagnose
 
-    lines = diagnose(sheet_source, notion_sink)
+    lines = diagnose(sheet_source, notion_sink, line_config,
+                     request.host_url.replace("http://", "https://") + "callback")
     if lines[1].startswith("結果：すべてOK"):
         store.refresh()  # 直った直後にすぐ文面を読み直す
     return "\n".join(lines), 200, {"Content-Type": "text/plain; charset=utf-8",
@@ -111,9 +118,11 @@ def status():
 def callback():
     signature = request.headers.get("X-Line-Signature", "")
     body = request.get_data(as_text=True)
+    activity.record("受信")
     try:
         handler.handle(body, signature)
     except InvalidSignatureError:
+        activity.record("署名エラー")
         log.warning("署名が一致しないリクエストを拒否しました")
         abort(400)
     return "OK"

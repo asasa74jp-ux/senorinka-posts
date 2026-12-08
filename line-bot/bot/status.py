@@ -29,7 +29,7 @@ def _api_error_message(exc) -> tuple[int | None, str]:
     return status, message[:300]
 
 
-def diagnose(source, notion=None) -> list[str]:
+def diagnose(source, notion=None, line_config=None, callback_url: str = "") -> list[str]:
     lines = ["■ 接続チェック", ""]
     ok = True
 
@@ -156,5 +156,69 @@ def diagnose(source, notion=None) -> list[str]:
                 lines.append("       NOTION_DATABASE_ID が違う可能性もあります")
     lines.append("")
 
+    # 5. LINE
+    lines.append("【5】LINE（テスト用／本番のどちらにつながっているか）")
+    line_ok = _check_line(lines, line_config, callback_url)
+    ok = ok and line_ok
+    lines.append("")
+
     lines.insert(1, "結果：すべてOKです" if ok else "結果：×の項目を直してください（直したら、このページを開き直すだけでOK）")
     return lines
+
+
+def _check_line(lines: list[str], line_config, callback_url: str) -> bool:
+    from . import activity
+
+    ok = True
+    if line_config is None:
+        lines.append("  －　確認していません")
+        return True
+    if not getattr(line_config, "access_token", ""):
+        lines.append("  ×　LINE_CHANNEL_ACCESS_TOKEN が入っていません")
+        return False
+    try:
+        from linebot.v3.messaging import ApiClient, MessagingApi
+
+        with ApiClient(line_config) as client:
+            api = MessagingApi(client)
+            info = api.get_bot_info()
+            lines.append(f"  OK　アクセストークンは「{info.display_name}」（{info.basic_id}）のものです")
+            lines.append("     ※ テスト中は「せのりんか（テスト）」になっているはずです")
+            hook = api.get_webhook_endpoint()
+            if hook.endpoint == callback_url:
+                lines.append(f"  OK　Webhook URL：{hook.endpoint}")
+            else:
+                ok = False
+                lines.append(f"  ×　Webhook URL が違います：{hook.endpoint or '（未登録）'}")
+                lines.append(f"     → LINE Developers の「Messaging API設定」で {callback_url} にしてください")
+            if hook.active:
+                lines.append("  OK　「Webhookの利用」はオンです")
+            else:
+                ok = False
+                lines.append("  ×　「Webhookの利用」がオフです → LINE Developers の「Messaging API設定」でオンに")
+    except Exception as exc:  # noqa: BLE001
+        ok = False
+        status = getattr(exc, "status", None)
+        if status == 401:
+            lines.append("  ×　LINE_CHANNEL_ACCESS_TOKEN が正しくありません（401）。")
+            lines.append("     → LINE Developers の「Messaging API設定」の一番下で、チャネルアクセストークン（長期）を")
+            lines.append("       発行し直して、Renderに貼り直してください")
+        else:
+            lines.append(f"  ×　LINEに問い合わせできませんでした（{status or type(exc).__name__}）")
+
+    counts, last = activity.snapshot()
+    lines.append(f"  　Botが起動してから：LINEから受信 {counts.get('受信', 0)}件／署名エラー {counts.get('署名エラー', 0)}件"
+                 f"／返信成功 {counts.get('返信成功', 0)}件／返信エラー {counts.get('返信エラー', 0)}件")
+    for kind in ("受信", "署名エラー", "返信成功", "返信エラー"):
+        if kind in last:
+            lines.append(f"     最後の{kind}：{last[kind]}")
+    if counts.get("署名エラー"):
+        ok = False
+        lines.append("  ×　署名エラーがあります → LINE_CHANNEL_SECRET が、テスト用チャネルの")
+        lines.append("     「チャネル基本設定」にあるチャネルシークレットと違います。貼り直してください")
+    if counts.get("返信エラー"):
+        ok = False
+        lines.append("  ×　返信エラーがあります → アクセストークンが、メッセージを受けたチャネルのものと違う可能性")
+    if counts.get("受信", 0) == 0:
+        lines.append("  　（まだLINEから何も届いていません。スマホから送ったのに0件なら、Webhookの設定を確認）")
+    return ok
