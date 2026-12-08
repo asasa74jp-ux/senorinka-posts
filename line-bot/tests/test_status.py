@@ -70,3 +70,13 @@ def test_not_shared(monkeypatch):
 def test_platform_variables_not_reported_as_typos(monkeypatch):
     setenv(monkeypatch, KUBERNETES_SERVICE_HOST="10.0.0.1")
     assert "KUBERNETES" not in "\n".join(diagnose(None))
+
+
+def test_spreadsheet_id_masked_and_url_detected(monkeypatch):
+    setenv(monkeypatch, SPREADSHEET_ID="https://docs.google.com/spreadsheets/d/1AbCdefghijklmnopqrstuvwxyz0123456789ABCDEFG/edit")
+    text = "\n".join(diagnose(None))
+    assert "URLの一部が混じっています" in text
+    setenv(monkeypatch, SPREADSHEET_ID="1AbCdefghijklmnopqrstuvwxyz0123456789ABCDEFG")
+    text = "\n".join(diagnose(None))
+    assert "1AbC…DEFG（44文字）" in text and "混じって" not in text
+    assert "defghijklmnop" not in text

@@ -47,6 +47,18 @@ def diagnose(source, notion=None) -> list[str]:
         if k not in REQUIRED and any(w in k.upper() for w in WATCH_WORDS)
         and not k.startswith(("RENDER", "PYTHON", "GUNICORN", "KUBERNETES"))
     )
+    sid = os.environ.get("SPREADSHEET_ID", "")
+    if sid.strip():
+        shown = sid.strip()
+        masked = f"{shown[:4]}…{shown[-4:]}" if len(shown) > 8 else shown
+        lines.append(f"  　SPREADSHEET_ID の中身：{masked}（{len(shown)}文字）"
+                     "　← シートのURLの /d/ と /edit の間と、最初と最後の4文字・文字数が同じか見比べてください")
+        if sid != shown:
+            ok = False
+            lines.append("  ×　SPREADSHEET_ID の前後に空白や改行が入っています。貼り直してください")
+        if any(x in shown for x in ("/", "http", "edit", " ", "#")):
+            ok = False
+            lines.append("  ×　SPREADSHEET_ID にURLの一部が混じっています。/d/ と /edit の間だけを入れてください")
     if similar:
         lines.append("  ※ 似た名前の環境変数があります（打ち間違いかもしれません）：" + "、".join(similar))
     lines.append("")
