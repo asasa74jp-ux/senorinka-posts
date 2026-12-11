@@ -131,3 +131,38 @@ def test_line_check_bad_token(monkeypatch):
     lines = []
     assert not _check_line(lines, m.Configuration(access_token="t"), "u")
     assert "正しくありません（401）" in "\n".join(lines)
+
+
+class _Resp:
+    def __init__(self, code, body=None):
+        self.status_code, self._body = code, body or {}
+
+    def json(self):
+        return self._body
+
+
+class _Http:
+    def __init__(self, token_code):
+        self.token_code = token_code
+
+    def post(self, url, data=None, timeout=None):
+        if url.endswith("/v2/oauth/verify"):
+            return _Resp(200, {"client_id": "2000000000"})
+        assert data["client_id"] == "2000000000"
+        return _Resp(self.token_code)
+
+
+def test_secret_matches_token_channel():
+    from bot.status import _check_secret
+    lines = []
+    assert _check_secret(lines, "t", "0123456789abcdef0123456789abcdef", _Http(200))
+    text = "\n".join(lines)
+    assert "同じチャネル" in text and "0123456789abcdef" not in text
+
+
+def test_secret_from_other_channel_is_flagged():
+    from bot.status import _check_secret
+    lines = []
+    assert not _check_secret(lines, "t", "fedcba9876543210fedcba9876543210", _Http(400))
+    text = "\n".join(lines)
+    assert "合っていません" in text and "fedcba" not in text

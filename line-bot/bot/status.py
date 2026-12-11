@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import re
 import os
 
 REQUIRED = [
@@ -29,7 +30,8 @@ def _api_error_message(exc) -> tuple[int | None, str]:
     return status, message[:300]
 
 
-def diagnose(source, notion=None, line_config=None, callback_url: str = "") -> list[str]:
+def diagnose(source, notion=None, line_config=None, callback_url: str = "",
+             channel_secret: str | None = None, http=None) -> list[str]:
     lines = ["■ 接続チェック", ""]
     ok = True
 
@@ -158,7 +160,7 @@ def diagnose(source, notion=None, line_config=None, callback_url: str = "") -> l
 
     # 5. LINE
     lines.append("【5】LINE（テスト用／本番のどちらにつながっているか）")
-    line_ok = _check_line(lines, line_config, callback_url)
+    line_ok = _check_line(lines, line_config, callback_url, channel_secret, http)
     ok = ok and line_ok
     lines.append("")
 
@@ -166,7 +168,8 @@ def diagnose(source, notion=None, line_config=None, callback_url: str = "") -> l
     return lines
 
 
-def _check_line(lines: list[str], line_config, callback_url: str) -> bool:
+def _check_line(lines: list[str], line_config, callback_url: str,
+                channel_secret: str | None = None, http=None) -> bool:
     from . import activity
 
     ok = True
@@ -184,6 +187,8 @@ def _check_line(lines: list[str], line_config, callback_url: str) -> bool:
             info = api.get_bot_info()
             lines.append(f"  OK　アクセストークンは「{info.display_name}」（{info.basic_id}）のものです")
             lines.append("     ※ テスト中は「せのりんか（テスト）」になっているはずです")
+            if channel_secret is not None:
+                ok = _check_secret(lines, line_config.access_token, channel_secret, http) and ok
             hook = api.get_webhook_endpoint()
             if hook.endpoint == callback_url:
                 lines.append(f"  OK　Webhook URL：{hook.endpoint}")
@@ -222,3 +227,32 @@ def _check_line(lines: list[str], line_config, callback_url: str) -> bool:
     if counts.get("受信", 0) == 0:
         lines.append("  　（まだLINEから何も届いていません。スマホから送ったのに0件なら、Webhookの設定を確認）")
     return ok
+
+
+def _check_secret(lines: list[str], access_token: str, secret: str, http=None) -> bool:
+    """チャネルシークレットが、アクセストークンと同じチャネルのものかを確かめる（値は表示しない）。"""
+    if not secret:
+        lines.append("  ×　LINE_CHANNEL_SECRET が入っていません")
+        return False
+    shape = "32文字の英数字" if re.fullmatch(r"[0-9a-f]{32}", secret) else f"{len(secret)}文字（ふつうは32文字の英数字です）"
+    if http is None:
+        import requests as http
+    try:
+        r = http.post("https://api.line.me/v2/oauth/verify", data={"access_token": access_token}, timeout=10)
+        channel_id = str(r.json().get("client_id", "")) if r.status_code == 200 else ""
+        if not channel_id:
+            lines.append(f"  －　チャネルシークレットの照合ができませんでした（{r.status_code}）")
+            return True
+        r = http.post("https://api.line.me/oauth2/v3/token", timeout=10, data={
+            "grant_type": "client_credentials", "client_id": channel_id, "client_secret": secret})
+    except Exception as exc:  # noqa: BLE001
+        lines.append(f"  －　チャネルシークレットの照合ができませんでした（{type(exc).__name__}）")
+        return True
+    if r.status_code == 200:
+        lines.append(f"  OK　チャネルシークレット（{shape}）は、アクセストークンと同じチャネルのものです")
+        return True
+    lines.append(f"  ×　チャネルシークレット（{shape}）が、アクセストークンのチャネルと合っていません")
+    lines.append("     → LINE Developers で上と同じチャネルを開き、「チャネル基本設定」タブの")
+    lines.append("       「チャネルシークレット」（32文字）をコピーして、Renderの LINE_CHANNEL_SECRET に貼り直してください")
+    lines.append("       （「発行」ボタンは押さないでください）")
+    return False

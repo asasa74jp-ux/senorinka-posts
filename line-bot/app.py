@@ -107,7 +107,8 @@ def status():
     from bot.status import diagnose
 
     lines = diagnose(sheet_source, notion_sink, line_config,
-                     request.host_url.replace("http://", "https://") + "callback")
+                     request.host_url.replace("http://", "https://") + "callback",
+                     channel_secret=channel_secret)
     if lines[1].startswith("結果：すべてOK"):
         store.refresh()  # 直った直後にすぐ文面を読み直す
     return "\n".join(lines), 200, {"Content-Type": "text/plain; charset=utf-8",
