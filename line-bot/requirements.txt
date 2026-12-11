@@ -3,3 +3,4 @@ gunicorn==26.2.0
 line-bot-sdk==3.27.0
 gspread==6.2.1
 google-auth==2.62.1
+anthropic==2.20.0

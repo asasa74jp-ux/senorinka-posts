@@ -102,7 +102,7 @@ class NotionSink:
         return self._schema
 
     def add(self, number: int, user_id: str, answers: list[str], labels: list[str],
-            questions: list[str], at: datetime) -> None:
+            questions: list[str], at: datetime) -> str:
         body = {
             "parent": {"database_id": self.database_id},
             "properties": build_properties(self.schema(), number, user_id, answers, labels, at),
@@ -116,13 +116,18 @@ class NotionSink:
             r = self.http.post(f"{API}/pages", headers=self._headers(), json=body, timeout=20)
         r.raise_for_status()
         log.info("Notionに受付番号 %d を追加しました", number)
+        return r.json().get("id", "")
 
-    def add_in_background(self, *args) -> None:
-        """LINEへの返信を遅らせないよう、別の流れで書き込む。失敗はログに残す。"""
+    def add_in_background(self, *args, after=None) -> None:
+        """LINEへの返信を遅らせないよう、別の流れで書き込む。失敗はログに残す。
+        after(page_id, {記録名: 回答}) を渡すと、追加できたあとに続けて呼ぶ（鑑定書の自動作成）。"""
 
         def run():
             try:
-                self.add(*args)
+                page_id = self.add(*args)
+                if after and page_id:
+                    number, user_id, answers, labels = args[:4]
+                    after(page_id, dict(zip(labels, answers)))
             except Exception:  # noqa: BLE001
                 log.exception("Notionへの追加に失敗しました（受付番号 %s）。受付記録シートには保存済みです", args[0])
 

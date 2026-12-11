@@ -31,7 +31,7 @@ def _api_error_message(exc) -> tuple[int | None, str]:
 
 
 def diagnose(source, notion=None, line_config=None, callback_url: str = "",
-             channel_secret: str | None = None, http=None) -> list[str]:
+             channel_secret: str | None = None, http=None, kantei=None) -> list[str]:
     lines = ["■ 接続チェック", ""]
     ok = True
 
@@ -47,7 +47,7 @@ def diagnose(source, notion=None, line_config=None, callback_url: str = "",
     similar = sorted(
         k for k in os.environ
         if k not in REQUIRED and any(w in k.upper() for w in WATCH_WORDS)
-        and not k.startswith(("RENDER", "PYTHON", "GUNICORN", "KUBERNETES", "NOTION_"))
+        and not k.startswith(("RENDER", "PYTHON", "GUNICORN", "KUBERNETES", "NOTION_", "ANTHROPIC"))
     )
     sid = os.environ.get("SPREADSHEET_ID", "")
     if sid.strip():
@@ -162,6 +162,24 @@ def diagnose(source, notion=None, line_config=None, callback_url: str = "",
     lines.append("【5】LINE（テスト用／本番のどちらにつながっているか）")
     line_ok = _check_line(lines, line_config, callback_url, channel_secret, http)
     ok = ok and line_ok
+    lines.append("")
+
+    # 6. 鑑定書の自動作成
+    lines.append("【6】鑑定書の自動作成（Claude）")
+    if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        lines.append("  －　ANTHROPIC_API_KEY が入っていないので、自動作成はお休み中です（申し込みの受付・送付は動きます）")
+    elif kantei is None:
+        lines.append("  －　Notionがつながっていないので、自動作成はお休み中です")
+    else:
+        try:
+            files = kantei.recipe.get(max_age=0)
+            lines.append(f"  OK　Notionのレシピ「せのりんかBot 鑑定書レシピ」を読めました（{len(files)}ファイル）")
+            lines.append("  　申し込みが来ると、数分で鑑定書がNotionに入ります（対応状況は「鑑定文作成中」）")
+        except Exception as exc:  # noqa: BLE001
+            ok = False
+            lines.append(f"  ×　レシピを読めません：{exc}")
+            lines.append("     → Notionでページ「せのりんかBot 鑑定書レシピ」を開き、右上の「…」→「接続」から")
+            lines.append("       「せのりんかLINE Bot」を追加してください")
     lines.append("")
 
     lines.insert(1, "結果：すべてOKです" if ok else "結果：×の項目を直してください（直したら、このページを開き直すだけでOK）")

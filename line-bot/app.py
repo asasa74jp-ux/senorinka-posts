@@ -58,8 +58,19 @@ if os.environ.get("NOTION_TOKEN", "").strip() and os.environ.get("NOTION_DATABAS
 
     notion_sink = NotionSink(os.environ["NOTION_TOKEN"].strip(), os.environ["NOTION_DATABASE_ID"])
     log.info("受付の完了をNotionにも追加します")
-router = Router(store, records=records,
-                on_receipt=notion_sink.add_in_background if notion_sink else None)
+# 鑑定書の自動作成（Claudeの鍵 ANTHROPIC_API_KEY があるときだけ）
+kantei_writer = None
+if notion_sink and os.environ.get("ANTHROPIC_API_KEY", "").strip():
+    from bot.kantei import KanteiWriter
+
+    kantei_writer = KanteiWriter(notion_sink)
+
+
+def on_receipt(*args) -> None:
+    notion_sink.add_in_background(*args, after=kantei_writer.write if kantei_writer else None)
+
+
+router = Router(store, records=records, on_receipt=on_receipt if notion_sink else None)
 
 channel_secret = os.environ.get("LINE_CHANNEL_SECRET", "").strip()
 access_token = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "").strip()
@@ -126,7 +137,7 @@ def status():
 
     lines = diagnose(sheet_source, notion_sink, line_config,
                      request.host_url.replace("http://", "https://") + "callback",
-                     channel_secret=channel_secret)
+                     channel_secret=channel_secret, kantei=kantei_writer)
     if lines[1].startswith("結果：すべてOK"):
         store.refresh()  # 直った直後にすぐ文面を読み直す
     return "\n".join(lines), 200, {"Content-Type": "text/plain; charset=utf-8",
