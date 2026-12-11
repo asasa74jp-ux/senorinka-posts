@@ -19,6 +19,8 @@ log = logging.getLogger(__name__)
 API = "https://api.notion.com/v1"
 NOTION_VERSION = "2022-06-28"
 TEXT_LIMIT = 2000  # Notionの1かたまりの文字数上限
+# この見出しより下に書いた内容が、お客様のLINEに送られる（bot/delivery.py）
+READING_HEADING = "✍️ 鑑定書（この下に書いた内容が、お客様のLINEに送られます）"
 
 
 def _rich_text(value: str) -> list[dict]:
@@ -70,7 +72,12 @@ def build_children(answers: list[str], questions: list[str]) -> list[dict]:
                        "heading_3": {"rich_text": _rich_text(question[:200])}})
         blocks.append({"object": "block", "type": "paragraph",
                        "paragraph": {"rich_text": _rich_text(answer)}})
-    return blocks[:100]
+    blocks = blocks[:96]
+    blocks.append({"object": "block", "type": "divider", "divider": {}})
+    blocks.append({"object": "block", "type": "heading_2",
+                   "heading_2": {"rich_text": _rich_text(READING_HEADING)}})
+    blocks.append({"object": "block", "type": "paragraph", "paragraph": {"rich_text": []}})
+    return blocks
 
 
 class NotionSink:

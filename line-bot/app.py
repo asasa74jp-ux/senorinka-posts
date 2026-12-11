@@ -19,6 +19,7 @@ from linebot.v3.messaging import (
     MessagingApi,
     QuickReply,
     QuickReplyItem,
+    PushMessageRequest,
     ReplyMessageRequest,
     TextMessage,
 )
@@ -93,6 +94,23 @@ def send_replies(reply_token: str, replies: list[Reply]) -> None:
         activity.record("返信エラー", str(getattr(exc, "status", "") or type(exc).__name__))
         raise
     activity.record("返信成功")
+
+
+def push_texts(user_id: str, texts: list[str], retry_key: str) -> None:
+    with ApiClient(line_config) as api_client:
+        MessagingApi(api_client).push_message(
+            PushMessageRequest(to=user_id, messages=[TextMessage(text=t) for t in texts]),
+            x_line_retry_key=retry_key)
+
+
+delivery = None
+if notion_sink and access_token:
+    from bot.delivery import Delivery
+
+    delivery = Delivery(notion_sink, push_texts)
+    interval = int(os.environ.get("DELIVERY_CHECK_SECONDS", "60"))
+    if interval > 0:
+        delivery.start(interval)
 
 
 @app.get("/health")

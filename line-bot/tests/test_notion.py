@@ -60,7 +60,7 @@ def test_add_posts_page_with_body_backup():
     sink.add(1, "U1", ["X", "列なしの回答"], ["流入元", "なし"], ["どちらから？", "質問2"], AT)
     body = http.posts[0]
     assert body["parent"] == {"database_id": "42f3c524caa4811293e6f505358efcf3"}
-    texts = [b[b["type"]]["rich_text"][0]["text"]["content"] for b in body["children"]]
+    texts = [b[b["type"]]["rich_text"][0]["text"]["content"] for b in body["children"][:4]]
     assert texts == ["どちらから？", "X", "質問2", "列なしの回答"]
 
 
