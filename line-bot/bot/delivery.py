@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 import uuid
@@ -45,8 +46,37 @@ def block_text(block: dict) -> str | None:
     return text
 
 
-def extract_reading(blocks: list[dict]) -> str | None:
-    """見出しより下の文章を、LINEで送る形のテキストにする。見出しが無ければ None。"""
+LIST_TYPES = ("bulleted_list_item", "numbered_list_item", "to_do")
+# 吹き出しを分ける位置（区切り線が無いときは、この言葉で始まる段落の手前で分ける）
+BUBBLE_BREAK_START = "今回の無料鑑定では"
+
+
+def _join(items: list[tuple[str, str]], line_mode: bool) -> str:
+    """ブロックの並びを、改行と空行を保った文章にする。"""
+    out = ""
+    prev = None
+    for kind, text in items:
+        if kind == "blank":
+            out += "\n"
+            prev = kind
+            continue
+        if not out:
+            out = text
+        elif line_mode or (kind in LIST_TYPES and prev in LIST_TYPES):
+            out += "\n" + text
+        else:
+            out += "\n\n" + text
+        prev = kind
+    return re.sub(r"\n{3,}", "\n\n", out).strip("\n")
+
+
+def extract_bubbles(blocks: list[dict]) -> list[str] | None:
+    """見出しより下の文章を、LINEの吹き出しごとのテキストにする。見出しが無ければ None。
+
+    ・1段落＝1ブロック（段落の中は改行）でも、1行＝1ブロック（段落の間に空のブロック）でも、
+      Notionで見えている改行と空行のまま送る
+    ・区切り線（---）の位置で吹き出しを分ける。区切り線が無いときは「今回の無料鑑定では」の手前で分ける
+    """
     start = None
     for i, b in enumerate(blocks):
         kind = b.get("type", "")
@@ -54,18 +84,42 @@ def extract_reading(blocks: list[dict]) -> str | None:
             start = i + 1
     if start is None:
         return None
-    lines = []
+    groups: list[list[tuple[str, str]]] = [[]]
+    has_divider = False
     number = 0
     for b in blocks[start:]:
-        if b.get("type") == "numbered_list_item":
+        kind = b.get("type", "")
+        if kind == "divider":
+            has_divider = True
+            groups.append([])
+            continue
+        if kind == "numbered_list_item":
             number += 1
             text = f"{number}. " + _plain(b["numbered_list_item"].get("rich_text", []))
         else:
             number = 0
             text = block_text(b)
-        if text is not None:
-            lines.append(text)
-    return "\n".join(lines).strip()
+        if text is None:
+            continue
+        text = text.replace("\r\n", "\n").rstrip()
+        groups[-1].append(("blank", "") if not text.strip() else (kind, text))
+    if not has_divider:
+        items = groups[0]
+        for i, (kind, text) in enumerate(items):
+            if i > 0 and kind != "blank" and text.lstrip().startswith(BUBBLE_BREAK_START):
+                groups = [items[:i], items[i:]]
+                break
+    all_items = [it for g in groups for it in g]
+    # 空のブロックで段落を区切っている書き方なら、ブロック同士は1つの改行でつなぐ
+    line_mode = any(kind == "blank" for kind, _ in all_items)
+    bubbles = [_join(g, line_mode) for g in groups]
+    return [b for b in bubbles if b.strip()]
+
+
+def extract_reading(blocks: list[dict]) -> str | None:
+    """見出しより下の文章を、1つのテキストにする（吹き出しの間は空行）。見出しが無ければ None。"""
+    bubbles = extract_bubbles(blocks)
+    return None if bubbles is None else "\n\n".join(bubbles)
 
 
 def split_messages(text: str, limit: int = LINE_TEXT_LIMIT) -> list[str]:
@@ -139,14 +193,14 @@ class Delivery:
         if not user_id:
             self._set_status(page, FAILED, "LINEユーザーIDが空です")
             return FAILED
-        text = extract_reading(self._blocks(page["id"]))
-        if text is None:
+        bubbles = extract_bubbles(self._blocks(page["id"]))
+        if bubbles is None:
             self._set_status(page, FAILED, f"見出し「{READING_HEADING}」が見つかりません")
             return FAILED
-        if not text:
+        if not bubbles:
             self._set_status(page, FAILED, "見出しの下に鑑定書が書かれていません")
             return FAILED
-        messages = split_messages(text)
+        messages = [m for b in bubbles for m in split_messages(b)]
         if len(messages) > MAX_MESSAGES:
             self._set_status(page, FAILED, "鑑定書が長すぎます（2万文字ほどまで）")
             return FAILED

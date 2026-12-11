@@ -453,10 +453,14 @@ def create_kanteisho(inp: dict, recipe: dict[str, str], ask, card: dict | None =
 
 
 def document_blocks(document: str) -> list[dict]:
+    """1段落＝1ブロック。段落の中の行は、ブロックの中の改行にする（Notionで見たままLINEに届く）。"""
     blocks = []
-    for line in document.rstrip("\n").split("\n"):
-        chunks = [line[i:i + TEXT_LIMIT] for i in range(0, len(line), TEXT_LIMIT)] or [""]
-        rich = [{"type": "text", "text": {"content": c}} for c in chunks if c]
+    for para in re.split(r"\n\s*\n", document.strip("\n")):
+        para = para.strip("\n")
+        if not para:
+            continue
+        chunks = [para[i:i + TEXT_LIMIT] for i in range(0, len(para), TEXT_LIMIT)]
+        rich = [{"type": "text", "text": {"content": c}} for c in chunks]
         blocks.append({"object": "block", "type": "paragraph", "paragraph": {"rich_text": rich}})
     return blocks
 

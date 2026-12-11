@@ -25,6 +25,47 @@ def test_extract_only_below_heading():
     assert extract_reading([para("x")]) is None
 
 
+def test_paragraph_blocks_keep_breaks_and_split_bubbles():
+    # 1段落＝1ブロック（段落の中は改行）の書き方
+    blocks = [HEAD, para("あさみ様、お待たせしました。\nありがとうございます。"),
+              para("「心当たり1」\n「心当たり2」"), para("今はご自身を大切に。"),
+              para("今回の無料鑑定では、お気持ちをお伝えしました。"),
+              {"type": "bulleted_list_item", "bulleted_list_item": {"rich_text": rt("本音")}},
+              {"type": "bulleted_list_item", "bulleted_list_item": {"rich_text": rt("時期")}},
+              para("向き合っていけますように。")]
+    from bot.delivery import extract_bubbles
+    assert extract_bubbles(blocks) == [
+        "あさみ様、お待たせしました。\nありがとうございます。\n\n「心当たり1」\n「心当たり2」\n\n今はご自身を大切に。",
+        "今回の無料鑑定では、お気持ちをお伝えしました。\n\n・本音\n・時期\n\n向き合っていけますように。",
+    ]
+
+
+def test_line_blocks_with_blank_blocks_and_divider():
+    # 1行＝1ブロック、段落の間に空のブロック。区切り線で吹き出しを分ける
+    from bot.delivery import extract_bubbles
+    blocks = [HEAD, para("1行目"), para("2行目"), para(""), para("3行目"),
+              {"type": "divider", "divider": {}}, para("案内"), para(""), para("おわり")]
+    assert extract_bubbles(blocks) == ["1行目\n2行目\n\n3行目", "案内\n\nおわり"]
+
+
+def test_send_two_bubbles():
+    http = FakeHttp([page()], [HEAD, para("本文"), para("今回の無料鑑定では…"), para("案内")])
+    sent = []
+    Delivery(FakeNotion(http), lambda u, t, k: sent.append(t)).run_once()
+    assert sent == [["本文", "今回の無料鑑定では…\n\n案内"]]
+
+
+def test_document_blocks_one_block_per_paragraph():
+    from bot.kantei import document_blocks
+    from bot.delivery import extract_bubbles
+    doc = "あさみ様\nありがとうございます。\n\n「a」\n「b」\n\n今回の無料鑑定では…\n\nおわり\n"
+    blocks = document_blocks(doc)
+    assert len(blocks) == 4
+    got = extract_bubbles([HEAD] + [{"type": "paragraph", "paragraph": {"rich_text": [
+        {"plain_text": r["text"]["content"]} for r in b["paragraph"]["rich_text"]]}} for b in blocks])
+    assert got == ["あさみ様\nありがとうございます。\n\n「a」\n「b」", "今回の無料鑑定では…\n\nおわり"]
+
+
 def test_split_long_text():
     parts = split_messages("\n".join(["あ" * 100] * 120), limit=4900)
     assert len(parts) == 3 and all(len(p) <= 4900 for p in parts)
