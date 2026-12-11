@@ -40,6 +40,12 @@ def test_paragraph_blocks_keep_breaks_and_split_bubbles():
     ]
 
 
+def test_header_before_cta_goes_to_second_bubble():
+    from bot.delivery import extract_bubbles
+    blocks = [HEAD, para("本文"), para("━━━\n🌙 もう一歩深く視るなら\n━━━"), para("今回の無料鑑定では…")]
+    assert extract_bubbles(blocks) == ["本文", "━━━\n🌙 もう一歩深く視るなら\n━━━\n\n今回の無料鑑定では…"]
+
+
 def test_line_blocks_with_blank_blocks_and_divider():
     # 1行＝1ブロック、段落の間に空のブロック。区切り線で吹き出しを分ける
     from bot.delivery import extract_bubbles

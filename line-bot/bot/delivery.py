@@ -107,6 +107,12 @@ def extract_bubbles(blocks: list[dict]) -> list[str] | None:
         items = groups[0]
         for i, (kind, text) in enumerate(items):
             if i > 0 and kind != "blank" and text.lstrip().startswith(BUBBLE_BREAK_START):
+                # すぐ上が「━━━」の見出しなら、見出しごと2つ目の吹き出しに入れる
+                j = i - 1
+                while j > 0 and items[j][0] == "blank":
+                    j -= 1
+                if j > 0 and items[j][1].lstrip().startswith("━"):
+                    i = j
                 groups = [items[:i], items[i:]]
                 break
     all_items = [it for g in groups for it in g]
