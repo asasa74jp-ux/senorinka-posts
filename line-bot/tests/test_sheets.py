@@ -56,4 +56,7 @@ def test_read_tables_in_one_batch():
     a = FakeWS("文面", [["キー", "文面"], ["a", "A"], ["", ""], ["b"]])
     src = SheetSource("id", "{}", ["文面", "おみくじ"])
     src._spreadsheet = BatchSS([a])
-    assert src.read_tables() == {"文面": [{"キー": "a", "文面": "A"}, {"キー": "b"}]}
+    tables = src.read_tables()
+    assert tables["文面"][:2] == [{"キー": "a", "文面": "A"}, {"キー": "b"}]
+    # 消えていた「おみくじ」タブは、初期文面で作り直される
+    assert len(tables["おみくじ"]) == 12

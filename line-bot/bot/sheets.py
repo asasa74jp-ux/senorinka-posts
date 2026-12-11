@@ -83,6 +83,10 @@ class SheetSource:
         """文面用のタブをまとめて読む（Googleへの問い合わせは2回だけ）。"""
         spreadsheet = self.spreadsheet
         titles = {ws.title for ws in spreadsheet.worksheets()}
+        if any(t not in titles for t in self.tabs):
+            # 運用者がタブを消したら、最新の初期文面で作り直す（文面の入れ替え用）
+            ensure_tabs(spreadsheet)
+            titles = {ws.title for ws in spreadsheet.worksheets()}
         tabs = [t for t in self.tabs if t in titles]
         if not tabs:
             return {}
