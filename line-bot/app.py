@@ -139,11 +139,20 @@ def on_text(event: MessageEvent) -> None:
         log.exception("メッセージの処理中にエラーが起きました")
 
 
+def display_name(user_id: str) -> str:
+    """あいさつで呼びかけるためのLINEの表示名。取れなければ空（「お客様」になる）。"""
+    try:
+        with ApiClient(line_config) as api_client:
+            return MessagingApi(api_client).get_profile(user_id).display_name or ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 @handler.add(FollowEvent)
 def on_follow(event: FollowEvent) -> None:
     user_id = getattr(event.source, "user_id", None) or "unknown"
     try:
-        send_replies(event.reply_token, router.handle_follow(user_id))
+        send_replies(event.reply_token, router.handle_follow(user_id, display_name(user_id)))
     except Exception:  # noqa: BLE001
         log.exception("あいさつの送信中にエラーが起きました")
 

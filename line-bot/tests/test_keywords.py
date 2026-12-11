@@ -26,9 +26,11 @@ def add_rule(tables, **kw):
 
 def test_greeting_with_buttons():
     r, _ = make()
-    reply = r.handle_follow("u1")
-    assert reply[0].text.startswith("【仮文】友だち追加ありがとうございます")
-    assert reply[0].quick_replies == ["おみくじ", "診断"]
+    reply = r.handle_follow("u1", "あさみ")
+    assert reply[0].text.startswith("あさみ様、この度はご登録ありがとうございます")
+    assert reply[0].quick_replies == ["無料鑑定", "おみくじ"]
+    # 名前が取れなかったときは「お客様」
+    assert r.handle_follow("u1")[0].text.startswith("お客様、")
 
 
 def test_greeting_without_buttons():
@@ -41,9 +43,11 @@ def test_greeting_without_buttons():
 
 
 def test_text_rule_exact():
-    r, _ = make()
+    tables = fresh_tables()
+    add_rule(tables, キーワード="プロフィール", 返す文面="自己紹介です", ボタン="おみくじ")
+    r, _ = make(tables)
     reply = r.handle_text("u1", "プロフィール")
-    assert reply[0].text.startswith("【仮文】ここにせのりんかの自己紹介")
+    assert reply[0].text.startswith("自己紹介です")
     assert reply[0].quick_replies == ["おみくじ"]
     assert r.handle_text("u1", "プロフィールを見たい") == []  # 完全一致なので反応しない
 
@@ -91,7 +95,9 @@ def test_unmatched_no_reply():
 
 
 def test_fullwidth_keyword():
-    r, _ = make()
+    tables = fresh_tables()
+    add_rule(tables, キーワード="プロフィール", 返す文面="自己紹介です")
+    r, _ = make(tables)
     assert r.handle_text("u1", "プロフィール ")[0].text  # 前後の空白は無視
 
 

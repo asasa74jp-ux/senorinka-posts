@@ -39,7 +39,7 @@ def test_switch_off_by_default():
 
     r = Router(ContentStore(Src(), 300), records=MemoryRecords())
     reply = r.handle_text("u1", "診断")
-    assert reply[0].text.startswith("【仮文】ただいま診断の受付はお休み")
+    assert reply[0].text.startswith("ありがとうございます。\nただいま無料鑑定の受付はお休み")
     assert r.handle_text("u1", "片思い") == []  # 受付は始まっていない
 
 
@@ -51,7 +51,7 @@ def test_full_flow_and_record():
     assert a1[0].text.startswith("最後に連絡を") and a1[0].quick_replies
     assert a2[0].text.startswith("いちばん知りたい") and a2[0].quick_replies == []
     assert "受付番号 1番で承りました" in done[0].text
-    assert "数日以内" in done[1].text
+    assert "24時間以内" in done[1].text
     rec = recs.receipts[0]
     assert rec["受付番号"] == 1 and rec["ユーザーID"] == "u1"
     assert rec["回答"] == ["片思い", "1か月以内", "彼の気持ちが知りたい"]
@@ -78,7 +78,7 @@ def test_limit_reached_at_start():
     answer_all(r, "u1")
     answer_all(r, "u2")
     reply = r.handle_text("u3", "診断")
-    assert "締め切りました" in reply[0].text
+    assert "締め切らせていただきました" in reply[0].text
     assert r.handle_text("u3", "片思い") == []
 
 
@@ -91,7 +91,7 @@ def test_limit_reached_while_answering():
     r.handle_text("u2", "a")
     r.handle_text("u2", "b")
     last = r.handle_text("u2", "c")
-    assert "締め切りました" in last[0].text
+    assert "締め切らせていただきました" in last[0].text
     assert len(recs.receipts) == 1
 
 
@@ -99,13 +99,13 @@ def test_default_limit_is_50():
     r, recs, _ = make()
     for i in range(50):
         answer_all(r, f"u{i}")
-    assert "締め切りました" in r.handle_text("x", "診断")[0].text
+    assert "締め切らせていただきました" in r.handle_text("x", "診断")[0].text
     assert len(recs.receipts) == 50
 
 
 def test_invalid_limit_closes():
     r, _, _ = make({"診断の受付上限": "にじゅう"})
-    assert "締め切りました" in r.handle_text("u1", "診断")[0].text
+    assert "締め切らせていただきました" in r.handle_text("u1", "診断")[0].text
 
 
 def test_fullwidth_limit_ok():
@@ -117,7 +117,7 @@ def test_cancel():
     r, recs, _ = make()
     r.handle_text("u1", "診断")
     r.handle_text("u1", "片思い")
-    assert "中断しました" in r.handle_text("u1", "やめる")[0].text
+    assert "途中で止めました" in r.handle_text("u1", "やめる")[0].text
     assert recs.sessions == {} and recs.receipts == []
     assert r.handle_text("u1", "1か月以内") == []
 

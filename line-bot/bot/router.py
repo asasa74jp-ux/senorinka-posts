@@ -67,12 +67,13 @@ class Router:
         self._diagnosis_lock = threading.Lock()
 
     # ---- 入口 ----
-    def handle_follow(self, user_id: str) -> list[Reply]:
-        """友だち追加（ブロック解除）されたときのあいさつ。"""
+    def handle_follow(self, user_id: str, display_name: str = "") -> list[Reply]:
+        """友だち追加（ブロック解除）されたときのあいさつ。{お名前}はLINEの表示名に置き換える。"""
         content = self.store.get()
         value = content.setting("あいさつのボタン")
         buttons = [] if normalize(value) == "なし" else split_items(value)
-        return [Reply(content.text("あいさつ"), buttons[:13])]
+        text = content.text("あいさつ").replace("{お名前}", display_name.strip() or "お客")
+        return [Reply(text, buttons[:13])]
 
     def handle_text(self, user_id: str, raw_text: str) -> list[Reply]:
         content = self.store.get()

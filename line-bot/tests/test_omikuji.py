@@ -99,7 +99,7 @@ def test_sheet_values_override_defaults_and_blank_falls_back():
     }
     c = parse_content(tables)
     assert c.text("おみくじ_番号の案内") == "差し替えた文"
-    assert c.text("おみくじ_番号が範囲外").startswith("【仮文】")
+    assert c.text("おみくじ_番号が範囲外").startswith("1〜12の番号で")
     assert c.setting("診断の受付上限") == "25"
     assert len(c.omikuji) == 12  # おみくじタブが無ければ既定を使う
 
