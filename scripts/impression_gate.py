@@ -9,6 +9,7 @@
 使い方:
     python3 scripts/impression_gate.py            # 直近14日
     python3 scripts/impression_gate.py --days 21
+    python3 scripts/impression_gate.py --handle jinjivp --days 21   # スピ沼ちゃん
 結果は標準出力と data/impression_gate.json に出す。
 
 判定のきまり:
@@ -26,7 +27,6 @@ import sys
 import urllib.request
 
 API = "https://api.socialdata.tools"
-HANDLE = "senorinka"
 JST = dt.timezone(dt.timedelta(hours=9))
 THRESHOLD = 10_000
 
@@ -40,7 +40,10 @@ def get(path, key):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=14)
+    ap.add_argument("--handle", default="senorinka", help="senorinka / jinjivp（スピ沼ちゃん）/ かねみちゃんのID")
+    ap.add_argument("--out", default=None, help="結果JSONの保存先（既定 data/impression_gate_<handle>.json）")
     args = ap.parse_args()
+    HANDLE = args.handle
     key = os.environ.get("SOCIALDATA_API_KEY")
     if not key:
         print("SOCIALDATA_API_KEY がありません。判定できません。")
@@ -90,7 +93,7 @@ def main():
             out["under"].append(row)
 
     os.makedirs("data", exist_ok=True)
-    with open("data/impression_gate.json", "w", encoding="utf-8") as f:
+    with open(args.out or f"data/impression_gate_{HANDLE}.json", "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 
     def show(title, rows):
@@ -98,7 +101,7 @@ def main():
         for r in sorted(rows, key=lambda r: -r["views"]):
             print(f"- {r['posted_jst']}｜{r['views']:,} views｜保存{r['bookmarks']}｜{r['first_lines']}")
 
-    print(f"# せのりんか 1万インプ判定（直近{args.days}日・{out['checked_at'][:16]}）")
+    print(f"# @{HANDLE} 1万インプ判定（直近{args.days}日・{out['checked_at'][:16]}）")
     show("1万以上（続ける型。どこがよかったか分析する）", out["over"])
     show("1万未満（この型は続けない）", out["under"])
     show("判定待ち（投稿から48時間未満）", out["pending"])
