@@ -49,7 +49,9 @@ except ImportError:
 
 API_BASE = "https://api.typefully.com"
 
-POST_HEADER_RE = re.compile(r"^【投稿(\d+)｜([^】]+)】\s*$")
+POST_HEADER_RE = re.compile(r"^【投稿(\d+)｜(.*)】\s*$")
+# 本文が【見出し】で始まる投稿（【ヤバいほど真逆…】等）があるため、止めるのは既知の後書き見出しだけ（buzz_check.pyと同じ）
+NON_POST_SECTION_RE = re.compile(r"^【(今日のテーマ|本日の構成|作成メモ(?:（重要）)?|手動投稿メモ|画像メモ)】\s*$")
 TWEET_MARK_RE = re.compile(r"^\((\d+)/(\d+)\)\s?(.*)$")
 
 
@@ -70,7 +72,7 @@ def extract_post(text: str, post_no: str):
         if m:
             capture = m.group(1) == post_no
             continue
-        if line.strip().startswith("【") and capture:
+        if NON_POST_SECTION_RE.match(line.strip()) and capture:
             break
         if capture:
             body.append(line)

@@ -24,7 +24,15 @@ NG_ENDING_PATTERNS = [
     r"みんなはどう[?？]\s*$",
 ]
 
-POST_HEADER_RE = re.compile(r"^【投稿(\d+)｜([^】]+)】\s*$")
+# 使わない言葉（2026-12-13）。AIへの指示だけでなく、プログラムでも確かめる（Claude Code勉強会「指示とチェックは別」）
+# 社訓7・おねこさんの決まり文句・本人が止めた1行目。見つかったらNG（予約しない）
+NG_PHRASES = [
+    "まだ間に合う", "今なら間に合う", "絶対", "必ず", "今すぐ行動しないと",
+    "運気めっちゃ上がる", "声が枯れるほど", "こういう人いたら", "ここまで読んだあんた",
+    "フォローしてください", "フォローお願いします",
+]
+
+POST_HEADER_RE = re.compile(r"^【投稿(\d+)｜(.*)】\s*$")
 # 投稿本文そのものが「【見出し】」を含むことがある（ランキング型のタイトル等）ため、
 # 汎用の「【...】」ではなく、実際にファイル末尾の後書きとして使われる既知の見出しだけに絞る。
 NON_POST_SECTION_RE = re.compile(r"^【(今日のテーマ|本日の構成|作成メモ(?:（重要）)?|手動投稿メモ|画像メモ)】\s*$")
@@ -135,6 +143,12 @@ def check_file(path: Path):
             for pat in NG_ENDING_PATTERNS:
                 if re.search(pat, tweet.strip()):
                     print(f"    [WARN] アンケート型の締めが検出されました: 失敗DB #1 に抵触の可能性")
+
+        for tweet in tweets:
+            for w in NG_PHRASES:
+                if w in tweet:
+                    print(f"  [NG] 使わない言葉「{w}」が入っています（社訓7・フック1行目_おねこ級.md）")
+                    ok = False
 
         for w in check_ai_feel(tweets):
             print(f"  [WARN] {w}")
