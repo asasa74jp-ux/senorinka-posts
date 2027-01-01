@@ -21,7 +21,7 @@ def test_parse_and_answers():
                            "彼　1995年1月24日　生まれた時間はわからない", "複雑恋愛"]
     inp = build_input(dict(zip(ITOYOMI_LABELS, answers)))
     assert inp["name"] == "Ai" and inp["partner"] == "彼"
-    assert (inp["partner_month"], inp["partner_day"]) == (1, 23)
+    assert (inp["partner_month"], inp["partner_day"]) == (1, 24)
     assert inp["silent"] is True  # 「連絡が途切れて」
 
 
