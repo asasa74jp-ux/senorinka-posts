@@ -47,7 +47,7 @@ REVIEW_WORDS = {
 
 # ---- 申し込みの読み取り ----
 def parse_birth(answer: str) -> dict:
-    """「Ai　1982年12月4日　10時12分生まれ」→ {"date": date, "hour": 10, "minute": 12}。年が無ければ date は None。"""
+    """「Ai　1990年1月1日　9時05分生まれ」→ {"date": date, "hour": 9, "minute": 5}。年が無ければ date は None。"""
     s = base._nfkc(answer)
     month, day = base.parse_month_day(answer)
     out = {"date": None, "month": month, "day": day, "hour": None, "minute": 0}

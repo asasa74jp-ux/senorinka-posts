@@ -4,8 +4,8 @@ from test_diagnosis import make
 
 APPLY = """【糸よみ鑑定のお申し込み】
 ■知ったきっかけ：Instagram
-■あなたの生年月日：1982年12月4日　10時12分生まれ
-■彼の生年月日：1988年1月23日　生まれた時間はわからない
+■あなたの生年月日：1990年1月1日　9時05分生まれ
+■彼の生年月日：1995年1月24日　生まれた時間はわからない
 ■今のふたり：複雑恋愛
 ■今いちばんのお悩み：連絡が途切れて2か月。彼が今どう思っているのか知りたい
 ■なりたい未来：もう一度ゆっくり話せる関係に戻りたい
@@ -17,8 +17,8 @@ def test_parse_and_answers():
     assert fields["知ったきっかけ"] == "Instagram"
     assert fields["糸よみの結果"].startswith("彼の沈黙：立ち止まりの沈黙")
     answers = itoyomi_answers(fields, "🌹Ai🌹")
-    assert answers[:4] == ["Instagram", "Ai　1982年12月4日　10時12分生まれ",
-                           "彼　1988年1月23日　生まれた時間はわからない", "複雑恋愛"]
+    assert answers[:4] == ["Instagram", "Ai　1990年1月1日　9時05分生まれ",
+                           "彼　1995年1月24日　生まれた時間はわからない", "複雑恋愛"]
     inp = build_input(dict(zip(ITOYOMI_LABELS, answers)))
     assert inp["name"] == "Ai" and inp["partner"] == "彼"
     assert (inp["partner_month"], inp["partner_day"]) == (1, 23)
@@ -40,7 +40,7 @@ def test_apply_registers_and_notifies():
     replies = r.handle_text("u9", APPLY, name_of=lambda uid: "🌹Ai🌹")
     assert "受付番号 1番で承りました" in replies[0].text
     rec = recs.receipts[0]
-    assert rec["項目"] == ITOYOMI_LABELS and rec["回答"][1].startswith("Ai　1982年")
+    assert rec["項目"] == ITOYOMI_LABELS and rec["回答"][1].startswith("Ai　1990年")
     assert got and got[0][3] == ITOYOMI_LABELS
     # 2回目は受付済み
     again = r.handle_text("u9", APPLY, name_of=lambda uid: "Ai")
