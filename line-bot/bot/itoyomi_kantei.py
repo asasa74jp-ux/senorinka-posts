@@ -178,8 +178,8 @@ def build_document(template: str, inp: dict, result: dict, card: dict | None) ->
         "card_block": (f"{partner}の本音をカードで視ると「{card['name']}」の{card['position']}が出てきました。"
                        if card else ""),
         "partner_stars": stars_line(partner, inp["partner_stars"]),
-        "question_line": ("それなのに、なぜ連絡をくれないのか。" if stopped
-                          else "それなのに、なぜ言葉にしてくれないのか。"),
+        "question_line": ("では、なぜ今お返事がないのでしょうか。" if stopped
+                          else "では、なぜ言葉にしてくれないのでしょうか。"),
         "silence_block": (f"{partner}の沈黙は「{silence['name']}」です。\n{silence['description']}"
                           if stopped and silence else ""),
         "told": f"{partner}のお気持ちと" + ("沈黙の理由" if stopped else "言葉にできない理由"),

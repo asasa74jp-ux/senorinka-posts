@@ -79,7 +79,7 @@ def test_document_has_stars_and_card():
     assert f"カードで視ると「{out['card']['name']}」" in doc and "これはhonneの文です。" in doc
     assert "テスト様は太陽がやぎ座、月がみずがめ座にある方です。" in doc
     assert "彼は太陽がみずがめ座、月はさそり座あたりにある方です。" in doc
-    assert "彼の沈黙は「迷いの沈黙」です。" in doc and "なぜ連絡をくれないのか" in doc
+    assert "彼の沈黙は「迷いの沈黙」です。" in doc and "なぜ今お返事がないのでしょうか" in doc
     assert "「一つ」\n「二つ」" in doc and "・本音\n・時期\n・すること" in doc
     assert not any(c in doc for c in "━◆🌙🌌") and len(doc) <= 2001
     assert out["card"]["name"] in summary_memo(out)
