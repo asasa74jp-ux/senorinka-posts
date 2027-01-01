@@ -31,6 +31,16 @@ CRITERIA = {
     "gap": "望む未来との差", "rhythm": "緩急", "paid": "本鑑定の価値", "honest": "断定・不安・作り話なし",
 }
 VERDICTS = ["送信OK", "微修正", "要修正"]
+HUMAN_CHECKS = ["お相手に家庭がある可能性", "18歳未満の可能性", "命・安全", "健康・妊娠", "お金・詐欺・法律",
+                "強い不安・自分を強く責めている", "相談文の意味が二通りに読める"]
+# メモに英語の項目名が出ないように、日本語へ直す
+FIELD_NAMES = {
+    "situation": "相談のまとめ", "empathy": "共感", "kokoroatari": "心の声", "not_your_fault": "あなたは悪くない",
+    "client_character": "相談者の性格", "partner_character": "彼の性格", "cold_reading": "人物像", "card_meaning": "カードの意味",
+    "answer": "結論", "silence_reason": "沈黙の理由", "honest": "正直な一言", "future": "望む未来", "cause": "結び目",
+    "advice": "心持ち", "encouragement": "励まし", "left_three": "まだお伝えしていない三つ", "cta_hook": "本鑑定への案内",
+    "cta_reading": "本鑑定への見立て", "cta_proposal": "本鑑定への案内", "closing": "結び",
+}
 
 
 def schema_for(revised: dict) -> dict:
@@ -44,7 +54,7 @@ def schema_for(revised: dict) -> dict:
             "points": {"type": "array", "items": text},
             "revised": revised,
             "verdict": {"type": "string", "enum": VERDICTS},
-            "human_check": {"type": "array", "items": text},
+            "human_check": {"type": "array", "items": {"type": "string", "enum": HUMAN_CHECKS}},
         },
         "required": ["scores", "good", "points", "revised", "verdict", "human_check"],
         "additionalProperties": False,
@@ -66,6 +76,9 @@ def extra_checks(result: dict, inp: dict, stars: dict, card: dict | None, new_st
             if m.group(1) not in told | {"1", "2"}]
     if made:
         problems.append(f"相談文に無い数字があります：{'、'.join(dict.fromkeys(made))}")
+    for key, who in (("client_character", f"{inp['name']}様は"), ("partner_character", f"{inp['partner']}は")):
+        if str(result.get(key) or "").startswith(who):  # すぐ前の行が「〇〇様は太陽が…」なので
+            problems.append(f"{key} が「{who}」で始まっています（前の行と続くので、別の書き出しにしてください）。")
     if not new_style:  # 糸よみ版は、星の名前をAIに書かせないチェックがもともとある
         known = {who[s].replace("あたり", "") for who in (stars["client"], stars["partner"]) for s in ("太陽", "月") if s in who}
         wrong = [s for s in SIGNS if s in text and s not in known] + [s for s in ("水星", "金星", "火星") if s in text]
@@ -160,12 +173,16 @@ def edit(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, ask, rout
     return {**merged, "tensaku": report}
 
 
+def _japanese(text: str) -> str:
+    return re.sub("|".join(sorted(FIELD_NAMES, key=len, reverse=True)), lambda m: FIELD_NAMES[m.group(0)], text)
+
+
 def memo_lines(report: dict) -> list[str]:
     weak = [f"{label}{report['scores'].get(k, '')}" for k, label in CRITERIA.items() if report["scores"].get(k) != "○"]
     lines = [f"【添削{'済み' if report['used'] else 'できず・下書きのまま'}】判定：{report['verdict']}"
              + "（送るには、読んでから「送付する」にしてください）"]
-    lines += [f"・{p[:160]}" for p in report["points"]]
+    lines += [f"・{_japanese(p)[:120]}" for p in report["points"]]
     if report["good"].strip():
-        lines.append(f"・残した良い所：{report['good'].strip()[:120]}")
+        lines.append(f"・残した良い所：{_japanese(report['good'].strip())[:80]}")
     lines.append("・下書きで弱かった所：" + ("、".join(weak) if weak else "なし（8つの基準すべて○）"))
     return lines

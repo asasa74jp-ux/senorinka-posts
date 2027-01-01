@@ -95,8 +95,8 @@ def test_safety_and_human_check_need_a_person():
     out, _ = run(values(), answer(), [review(answer(safety="つかれていらっしゃる様子"))])
     assert out["tensaku"]["verdict"] == "人の確認が必要" and not out["tensaku"]["used"] and out["document"]
     assert k.summary_memo(out).startswith("【要確認】命や安全")
-    out, _ = run(values(), answer(), [review(answer(), human_check=["お相手の婚姻"])])
-    assert out["tensaku"]["used"] and out["tensaku"]["verdict"] == "人の確認が必要" and "お相手の婚姻" in out["review"]
+    out, _ = run(values(), answer(), [review(answer(), human_check=["お相手に家庭がある可能性"])])
+    assert out["tensaku"]["used"] and out["tensaku"]["verdict"] == "人の確認が必要" and "お相手に家庭がある可能性" in out["review"]
 
 
 def test_minor_still_has_no_paid_guidance():
@@ -146,3 +146,13 @@ def test_every_placeholder_is_known():
             return guide
     _, calls = run(DIRECT, result(), [review(result())], recipe=R())
     assert not re.search(r"\{\{\w+\}\}", calls[0][0])
+
+
+def test_repeated_name_and_memo_words():
+    bad = answer(client_character="テスト様は誠実な方です。", partner_character="彼は慎重な方です。")
+    _, calls = run(values(), answer(), [review(bad), review(answer())])
+    assert sum("始まっています" in p for p in calls[1][1]) == 2
+    out, _ = run(values(), answer(review_reasons=["字数を確認してください", "既婚の可能性"]),
+                 [review(answer(), points=["client_character と empathy を直した"])])
+    memo = k.summary_memo(out)
+    assert "相談者の性格 と 共感 を直した" in memo and "字数を確認" not in memo and "既婚の可能性" in memo

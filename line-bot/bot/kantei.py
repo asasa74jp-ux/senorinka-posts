@@ -630,6 +630,10 @@ class KanteiWriter:
         if out["status"] == "要確認":
             self._patch_page(page_id, None, summary_memo(out))
             return out
+        if self.use_tensaku and self.use_tensaku(user_id):  # 添削を通す方の分は、スマホ用の改行にする
+            from .layout import phone_layout
+
+            out["document"] = phone_layout(out["document"])
         self._append(page_id, document_blocks(out["document"]))
         self._patch_page(page_id, "鑑定文作成中", summary_memo(out))
         if (out.get("tensaku") or {}).get("used"):

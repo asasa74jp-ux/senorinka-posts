@@ -116,8 +116,16 @@ def extract_bubbles(blocks: list[dict]) -> list[str] | None:
                 groups = [items[:i], items[i:]]
                 break
     all_items = [it for g in groups for it in g]
-    # 空のブロックで段落を区切っている書き方なら、ブロック同士は1つの改行でつなぐ
-    line_mode = any(kind == "blank" for kind, _ in all_items)
+    # 空のブロックで段落を区切っている書き方（1行＝1ブロック）なら、ブロック同士は1つの改行でつなぐ。
+    # 見出しのすぐ下の空の行や、手で足した空の行が少しあるだけなら、1段落＝1ブロックとして空行を残す
+    while all_items and all_items[0][0] == "blank":
+        all_items.pop(0)
+    while all_items and all_items[-1][0] == "blank":
+        all_items.pop()
+    blanks = sum(kind == "blank" for kind, _ in all_items)
+    solid = len(all_items) - blanks
+    multi = sum("\n" in text for _, text in all_items)  # 中に改行がある段落が多ければ、1段落＝1ブロックの書き方
+    line_mode = blanks > 0 and blanks * 6 >= solid and multi * 5 < solid
     bubbles = [_join(g, line_mode) for g in groups]
     return [b for b in bubbles if b.strip()]
 

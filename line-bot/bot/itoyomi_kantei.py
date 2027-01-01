@@ -43,6 +43,8 @@ REVIEW_WORDS = {
     "お金・詐欺": ["詐欺", "借金", "お金を貸", "お金を渡", "送金", "投資"],
     "強い不安・自分を責める言葉": ["私が悪い", "私のせい", "価値がない", "生きて", "眠れない", "食べられない"],
 }
+SERIOUS_WORDS = ["既婚", "不倫", "複雑", "家庭が", "離婚", "詐欺", "借金", "お金", "強い不安", "責め", "18歳", "未成年", "暴力",
+                 "命", "自傷", "死", "つきまと", "ストーカー", "妊娠", "病気"]
 
 
 # ---- 申し込みの読み取り ----
@@ -228,7 +230,9 @@ def review_reasons(inp: dict, result: dict | None = None) -> list[str]:
     reasons = [label for label, words in REVIEW_WORDS.items() if any(w in text for w in words)]
     if inp["client_age"] is not None and inp["client_age"] < ADULT_AGE:
         reasons.append("18歳未満（本鑑定の案内は入れていません）")
-    reasons += [str(r).strip()[:60] for r in (result or {}).get("review_reasons") or [] if str(r).strip()]
+    # AIの理由は、本当に人の目が要るものだけ残す（字数や言い回しの確認は、プログラムと添削で見ている）
+    reasons += [str(r).strip()[:60] for r in (result or {}).get("review_reasons") or []
+                if any(w in str(r) for w in SERIOUS_WORDS)]
     return list(dict.fromkeys(reasons))
 
 
