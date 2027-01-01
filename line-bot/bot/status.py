@@ -174,6 +174,15 @@ def diagnose(source, notion=None, line_config=None, callback_url: str = "",
         try:
             files = kantei.recipe.get(max_age=0)
             lines.append(f"  OK　Notionのレシピ「せのりんかBot 鑑定書レシピ」を読めました（{len(files)}ファイル）")
+            content = kantei.content() if getattr(kantei, "content", None) else None
+            if content:
+                mode = content.setting("新しい鑑定書の型", "停止")
+                owner = "登録済み" if content.owner_id else "未登録"
+                lines.append(f"  　糸よみ版の型：{mode}／感想のお礼カード：{content.setting('感想のお礼カード', '停止')}"
+                             f"／自分のLINEユーザーID：{owner}")
+                if mode != "停止":
+                    kantei.recipe.get_itoyomi(max_age=0)
+                    lines.append("  OK　Notionのレシピ「糸よみ版」を読めました")
             lines.append("  　申し込みが来ると、数分で鑑定書がNotionに入ります（対応状況は「鑑定文作成中」）")
         except Exception as exc:  # noqa: BLE001
             ok = False

@@ -19,6 +19,8 @@ RECEIPT_TAB = "受付記録"
 SESSION_TAB = "進行状況"
 RECEIPT_BASE_HEADERS = ["日時", "受付番号", "ユーザーID"]
 SESSION_HEADERS = ["ユーザーID", "次の質問", "回答（途中）", "更新日時"]
+FEEDBACK_TAB = "感想"
+FEEDBACK_HEADERS = ["日時", "ユーザーID", "感想", "掲載", "カード", "対応", "通知ID"]
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
@@ -51,6 +53,13 @@ class MemoryRecords:
     def __init__(self):
         self.receipts: list[dict] = []
         self.sessions: dict[str, Session] = {}
+        self.feedback: list[dict] = []
+
+    def list_feedback(self) -> list[dict]:
+        return list(self.feedback)
+
+    def append_feedback(self, row: dict) -> None:
+        self.feedback.append(dict(row))
 
     def list_receipts(self) -> list[Receipt]:
         return [Receipt(r["受付番号"], r["ユーザーID"]) for r in self.receipts]
@@ -135,6 +144,17 @@ class SheetRecords:
         # RAW で書くので、回答が「=」で始まっても数式として扱われない
         ws.append_row([record.get(h, "") for h in headers], value_input_option="RAW",
                       table_range="A1")
+
+    # ---- 感想 ----
+    def list_feedback(self) -> list[dict]:
+        values = self._worksheet(FEEDBACK_TAB, FEEDBACK_HEADERS).get_all_values()
+        headers = [h.strip() for h in values[0]] if values else []
+        rows = [dict(zip(headers, row)) for row in values[1:]]
+        return [{h: r.get(h, "").strip() for h in FEEDBACK_HEADERS} for r in rows]
+
+    def append_feedback(self, row: dict) -> None:
+        ws = self._worksheet(FEEDBACK_TAB, FEEDBACK_HEADERS)
+        ws.append_row([row.get(h, "") for h in ws.row_values(1)], value_input_option="RAW", table_range="A1")
 
     # ---- 進行状況 ----
     def _find_session_row(self, ws, user_id: str) -> int | None:

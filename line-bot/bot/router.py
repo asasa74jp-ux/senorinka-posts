@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from .content import Content, ContentStore, split_items
+from .feedback import is_feedback
 from .records import MemoryRecords, Session, now_jst
 from .state import MemoryState
 
@@ -127,8 +128,9 @@ def parse_limit(value: str) -> int:
 
 class Router:
     def __init__(self, store: ContentStore, state: MemoryState | None = None, records=None,
-                 on_receipt=None):
+                 on_receipt=None, feedback=None):
         self.store = store
+        self.feedback = feedback  # 感想のお礼カード（bot.feedback.Feedback）
         # 受付が完了したときに呼ぶ処理（Notionへの追加など）。受付そのものとは切り離す
         self.on_receipt = on_receipt
         self.state = state or MemoryState()
@@ -145,7 +147,7 @@ class Router:
         text = content.text("あいさつ").replace("{お名前}", display_name.strip() or "お客")
         return [Reply(text, buttons[:13])]
 
-    def handle_text(self, user_id: str, raw_text: str, name_of=None) -> list[Reply]:
+    def handle_text(self, user_id: str, raw_text: str, name_of=None, event_id: str = "") -> list[Reply]:
         """name_of(user_id) でLINEの表示名を取る（糸よみの申し込みで、お名前の代わりに使う）。"""
         content = self.store.get()
         text = normalize(raw_text)
@@ -171,6 +173,12 @@ class Router:
             log.exception("診断の処理中にエラーが起きました")
             return [Reply(content.text("診断_エラー"))]
 
+        # 「感想」で始まるメッセージには、お礼のカードを返す
+        if self.feedback is not None and is_feedback(raw_text):
+            content = self.store.get(max_age=SETTINGS_MAX_AGE)
+            if content.enabled_for("感想のお礼カード", user_id):
+                return self._feedback_reply(user_id, raw_text, name_of, event_id, content)
+
         # 3. おみくじの番号待ちなら、番号として受け取る
         if self.state.get(user_id) == OMIKUJI_MODE:
             replies = self._omikuji_answer(user_id, text, content)
@@ -189,6 +197,16 @@ class Router:
 
         # 5. どれにも当てはまらないときは返信しない（本人が1対1で返すため）
         return []
+
+    def _feedback_reply(self, user_id: str, raw_text: str, name_of, event_id: str,
+                        content: Content) -> list[Reply]:
+        self.state.clear(user_id)
+        name = clean_display_name(name_of(user_id) or "") if name_of is not None else ""
+        try:
+            return [Reply(t) for t in self.feedback.handle(user_id, raw_text, content, name, event_id)]
+        except Exception:  # noqa: BLE001 - 記録できないときは返さない（二重に返さないため）
+            log.exception("感想の処理中にエラーが起きました")
+            return []
 
     def _run_action(self, action: str, user_id: str, content: Content) -> list[Reply]:
         if action == "おみくじ":
@@ -253,7 +271,10 @@ class Router:
         if not is_open(content.setting("診断の受付", "停止")):
             return [Reply(content.text("診断_受付停止中"))]
         receipts = self.records.list_receipts()
-        if any(r.user_id == user_id for r in receipts):
+        # 新しい型を自分だけで試している間は、ご自分のLINEからは何度でも申し込める
+        testing = (content.setting("新しい鑑定書の型") == "自分だけ"
+                   and content.enabled_for("新しい鑑定書の型", user_id))
+        if not testing and any(r.user_id == user_id for r in receipts):
             return [Reply(content.text("診断_受付済み"))]
         if len(receipts) >= parse_limit(content.setting("診断の受付上限", "0")):
             return [Reply(content.text("診断_締め切り"))]

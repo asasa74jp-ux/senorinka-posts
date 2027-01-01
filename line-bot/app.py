@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
+import uuid
 
 from flask import Flask, abort, request
 from linebot.v3 import WebhookHandler
@@ -27,6 +29,7 @@ from linebot.v3.webhooks import FollowEvent, MessageEvent, TextMessageContent
 
 from bot import activity
 from bot.content import ContentStore, JsonSource, load_default_tables
+from bot.feedback import Feedback
 from bot.records import MemoryRecords
 from bot.router import Reply, Router
 
@@ -63,14 +66,34 @@ kantei_writer = None
 if notion_sink and os.environ.get("ANTHROPIC_API_KEY", "").strip():
     from bot.kantei import KanteiWriter
 
-    kantei_writer = KanteiWriter(notion_sink)
+    # 糸よみ版の型を使う方（シートの「新しい鑑定書の型」＝自分だけ／全員／停止）
+    kantei_writer = KanteiWriter(
+        notion_sink, new_style=lambda uid: store.get(max_age=30).enabled_for("新しい鑑定書の型", uid))
+    kantei_writer.content = lambda: store.get(max_age=0)
 
 
 def on_receipt(*args) -> None:
     notion_sink.add_in_background(*args, after=kantei_writer.write if kantei_writer else None)
 
 
-router = Router(store, records=records, on_receipt=on_receipt if notion_sink else None)
+def notify_owner(message: str) -> None:
+    """せのりんかさん自身のLINEに知らせる（「設定」の「自分のLINEユーザーID」あて）。"""
+    owner = store.get().owner_id
+    if not owner:
+        log.warning("「自分のLINEユーザーID」が空なので、お知らせを送れません")
+        return
+
+    def run() -> None:
+        try:
+            push_texts(owner, [message], str(uuid.uuid4()))
+        except Exception:  # noqa: BLE001
+            log.exception("お知らせを送れませんでした")
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+router = Router(store, records=records, on_receipt=on_receipt if notion_sink else None,
+                feedback=Feedback(records, notion_sink.reading_sent if notion_sink else None, notify_owner))
 
 channel_secret = os.environ.get("LINE_CHANNEL_SECRET", "").strip()
 access_token = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "").strip()
@@ -162,7 +185,8 @@ def callback():
 def on_text(event: MessageEvent) -> None:
     user_id = getattr(event.source, "user_id", None) or "unknown"
     try:
-        replies = router.handle_text(user_id, event.message.text, name_of=display_name)
+        replies = router.handle_text(user_id, event.message.text, name_of=display_name,
+                                     event_id=getattr(event, "webhook_event_id", "") or "")
         send_replies(event.reply_token, replies)
     except Exception:  # noqa: BLE001 - 1件の失敗でサーバーを落とさない
         log.exception("メッセージの処理中にエラーが起きました")

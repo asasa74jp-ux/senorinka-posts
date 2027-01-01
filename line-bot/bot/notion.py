@@ -118,16 +118,25 @@ class NotionSink:
         log.info("Notionに受付番号 %d を追加しました", number)
         return r.json().get("id", "")
 
+    def reading_sent(self, user_id: str) -> bool:
+        """この方に、鑑定書を送付済みか。"""
+        r = self.http.post(f"{API}/databases/{self.database_id}/query", headers=self._headers(), timeout=10, json={
+            "page_size": 1, "filter": {"and": [
+                {"property": "LINEユーザーID", "rich_text": {"equals": user_id}},
+                {"property": "対応状況", "status": {"equals": "送付済み"}}]}})
+        r.raise_for_status()
+        return bool(r.json().get("results"))
+
     def add_in_background(self, *args, after=None) -> None:
         """LINEへの返信を遅らせないよう、別の流れで書き込む。失敗はログに残す。
-        after(page_id, {記録名: 回答}) を渡すと、追加できたあとに続けて呼ぶ（鑑定書の自動作成）。"""
+        after(page_id, {記録名: 回答}, LINEユーザーID) を渡すと、追加できたあとに続けて呼ぶ（鑑定書の自動作成）。"""
 
         def run():
             try:
                 page_id = self.add(*args)
                 if after and page_id:
                     number, user_id, answers, labels = args[:4]
-                    after(page_id, dict(zip(labels, answers)))
+                    after(page_id, dict(zip(labels, answers)), user_id)
             except Exception:  # noqa: BLE001
                 log.exception("Notionへの追加に失敗しました（受付番号 %s）。受付記録シートには保存済みです", args[0])
 

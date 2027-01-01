@@ -66,6 +66,7 @@ class Content:
     omikuji: dict[int, OmikujiEntry] = field(default_factory=dict)
     questions: list[Question] = field(default_factory=list)
     keywords: list[KeywordRule] = field(default_factory=list)
+    cards: list[tuple[str, str]] = field(default_factory=list)  # 感想のお礼カード（名前, メッセージ）
     warnings: list[str] = field(default_factory=list)
 
     def setting(self, key: str, default: str = "") -> str:
@@ -74,6 +75,16 @@ class Content:
 
     def text(self, key: str) -> str:
         return self.texts.get(key, "")
+
+    @property
+    def owner_id(self) -> str:
+        """せのりんかさん自身のLINEユーザーID（お試し・お知らせ用）。"""
+        return self.setting("自分のLINEユーザーID").strip()
+
+    def enabled_for(self, key: str, user_id: str) -> bool:
+        """「自分だけ／全員／停止」の設定を見て、この方に使うかを決める。迷う値のときは使わない。"""
+        value = self.setting(key, "停止").strip()
+        return value == "全員" or (value == "自分だけ" and bool(user_id) and user_id == self.owner_id)
 
 
 def _cell(row: dict, key: str) -> str:
@@ -157,8 +168,10 @@ def parse_content(tables: Tables, defaults: Tables | None = None) -> Content:
             action=action if action in ACTIONS else "",
         ))
 
+    cards = [(_cell(r, "カード"), _cell(r, "メッセージ"))
+             for r in rows("感想カード") or defaults.get("感想カード", [])]
     content = Content(settings=settings, texts=texts, omikuji=omikuji, questions=questions,
-                      keywords=keywords)
+                      keywords=keywords, cards=[c for c in cards if all(c)])
     content.warnings = find_banned_words(content)
     return content
 
@@ -172,6 +185,7 @@ def find_banned_words(content: Content) -> list[str]:
         places += [(f"おみくじ {e.number}番の本文", e.body), (f"おみくじ {e.number}番の橋渡し文", e.bridge)]
     places += [(f"診断質問 {q.order}番", q.text + " " + " ".join(q.choices)) for q in content.questions]
     places += [(f"キーワード応答「{k.keyword}」", k.text + " " + " ".join(k.buttons)) for k in content.keywords]
+    places += [(f"感想カード「{name}」", message) for name, message in content.cards]
     found = []
     for place, value in places:
         hits = [w for w in words if w in value]

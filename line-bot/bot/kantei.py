@@ -320,14 +320,15 @@ def build_document(template: str, cta: str, result: dict, values: dict) -> str:
 
 
 # ---- レシピ（Notionの非公開ページ） ----
-def parse_recipe(blocks: list[dict]) -> dict[str, str]:
+def parse_recipe(blocks: list[dict], names: list[str] | None = None) -> dict[str, str]:
+    names = names or RECIPE_FILES
     files: dict[str, list[str]] = {}
     current = None
     for b in blocks:
         kind = b.get("type")
         if kind in ("heading_1", "heading_2", "heading_3"):
             title = "".join(r.get("plain_text", "") for r in b[kind].get("rich_text", [])).strip()
-            current = title if title in RECIPE_FILES else None
+            current = title if title in names else None
         elif kind == "code" and current:
             files.setdefault(current, []).append(
                 "".join(r.get("plain_text", "") for r in b["code"].get("rich_text", [])))
@@ -339,6 +340,7 @@ class NotionRecipe:
         self.notion = notion
         self._cache: tuple[float, dict] | None = None
         self.page_id: str | None = None
+        self._itoyomi_cache: tuple[float, dict] | None = None
 
     def _find_page(self) -> str | None:
         r = self.notion.http.post(f"{API}/search", headers=self.notion._headers(), timeout=20, json={
@@ -379,6 +381,24 @@ class NotionRecipe:
         self._cache = (time.time(), files)
         return files
 
+    def get_itoyomi(self, max_age: float = RECIPE_CACHE_SECONDS) -> dict[str, str]:
+        """糸よみ版のレシピ（今までのレシピのページの中にある子ページ）。今までのレシピと合わせて返す。"""
+        from . import itoyomi_kantei as ito
+
+        common = self.get(max_age)
+        if self._itoyomi_cache and time.time() - self._itoyomi_cache[0] < max_age:
+            return {**common, **self._itoyomi_cache[1]}
+        child = next((b["id"] for b in self._blocks(self.page_id) if b.get("type") == "child_page"
+                      and b["child_page"].get("title", "").strip() == ito.RECIPE_TITLE), None)
+        if not child:
+            raise RuntimeError(f"レシピのページの中に「{ito.RECIPE_TITLE}」が見つかりません")
+        files = parse_recipe(self._blocks(child), ito.RECIPE_FILES)
+        missing = [f for f in ito.RECIPE_FILES if not files.get(f, "").strip()]
+        if missing:
+            raise RuntimeError(f"糸よみ版のレシピに見出しが足りません：{'、'.join(missing)}")
+        self._itoyomi_cache = (time.time(), files)
+        return {**common, **files}
+
 
 # ---- Claude ----
 def make_claude_asker(client=None, model: str = MODEL):
@@ -386,7 +406,7 @@ def make_claude_asker(client=None, model: str = MODEL):
 
     client = client or anthropic.Anthropic()
 
-    def ask(system: str, problems: list[str]) -> dict:
+    def ask(system: str, problems: list[str], schema: dict = OUTPUT_SCHEMA) -> dict:
         message = "上の情報をもとに、無料鑑定書の各項目をJSONで書いてください。"
         if problems:
             message += "\n\n# 前回の文章の問題点（直してください）\n" + "\n".join(f"- {p}" for p in problems)
@@ -396,7 +416,7 @@ def make_claude_asker(client=None, model: str = MODEL):
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",  # 万一断られたときは、別のモデルで自動でやり直す
             system=system,
-            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": schema}},
             messages=[{"role": "user", "content": message}],
         ) as stream:
             response = stream.get_final_message()
@@ -473,8 +493,14 @@ def document_blocks(document: str) -> list[dict]:
 def summary_memo(out: dict) -> str:
     card = out["card"]
     silence = out.get("silence")
-    lines = [f"【自動作成】カード：{card['name']}の{card['position']}／関係：{out['relation']}"
+    style = f"（{out['style']}）" if out.get("style") else ""
+    drawn = f"{card['name']}の{card['position']}" if card else "なし（星から作成）"
+    lines = [f"【自動作成{style}】カード：{drawn}／関係：{out['relation']}"
              + (f"／沈黙タイプ：{silence['name']}" if silence else "")]
+    if out.get("review"):
+        lines.insert(0, f"【要確認】{'／'.join(out['review'])}。送る前に、必ず全文を読んでください。")
+    if out.get("note"):
+        lines.append(out["note"])
     if out["status"] == "要確認":
         lines.append("命や安全に関わる内容の可能性があるため、鑑定書は作っていません。下は返信の案です。")
         lines.append(out["safety"])
@@ -488,8 +514,10 @@ def summary_memo(out: dict) -> str:
 class KanteiWriter:
     """受付ページに、鑑定書を自動で書き込む。"""
 
-    def __init__(self, notion, recipe=None, ask=None):
+    def __init__(self, notion, recipe=None, ask=None, new_style=None):
+        """new_style(user_id) が True の方には、糸よみ版の型で書く。"""
         self.notion = notion
+        self.new_style = new_style
         self.recipe = recipe or NotionRecipe(notion)
         self._ask = ask
 
@@ -513,9 +541,29 @@ class KanteiWriter:
                                        json={"children": blocks[i:i + 100]}, timeout=30)
             r.raise_for_status()
 
-    def write(self, page_id: str, values: dict[str, str]) -> dict:
+    def _create(self, values: dict[str, str], user_id: str) -> dict:
+        if not (self.new_style and self.new_style(user_id)):
+            return create_kanteisho(build_input(values), self.recipe.get(), self.ask)
+        from . import itoyomi_kantei as ito
+
+        inp = ito.build_input(values)
+        if inp["relation"] == "続いている関係":  # 今までの文章のまま、見出しと記号だけ外す
+            out = create_kanteisho(inp, self.recipe.get(), self.ask)
+            if out.get("document"):
+                out["document"] = ito.strip_headings(out["document"])
+                out["review"] = ito.review_reasons(inp)
+            return out
         try:
+            recipe = self.recipe.get_itoyomi()
+        except Exception:  # noqa: BLE001 - 新しい型が読めなくても、鑑定書は作る
+            log.exception("糸よみ版のレシピを読めませんでした")
             out = create_kanteisho(build_input(values), self.recipe.get(), self.ask)
+            return {**out, "note": "※糸よみ版のレシピが読めなかったため、今までの型で作りました。"}
+        return ito.create(inp, recipe, self.ask)
+
+    def write(self, page_id: str, values: dict[str, str], user_id: str = "") -> dict:
+        try:
+            out = self._create(values, user_id)
         except Exception as exc:  # noqa: BLE001
             log.exception("鑑定書の自動作成に失敗しました（%s）", page_id)
             self._patch_page(page_id, None, f"【自動作成できませんでした】{exc}"[:2000])
@@ -528,5 +576,5 @@ class KanteiWriter:
         log.info("鑑定書を自動作成しました（%s, %s）", page_id, out["status"])
         return out
 
-    def write_in_background(self, page_id: str, values: dict[str, str]) -> None:
-        threading.Thread(target=self.write, args=(page_id, values), daemon=True).start()
+    def write_in_background(self, page_id: str, values: dict[str, str], user_id: str = "") -> None:
+        threading.Thread(target=self.write, args=(page_id, values, user_id), daemon=True).start()
