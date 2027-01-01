@@ -37,7 +37,7 @@ def test_layout_adds_only_line_breaks():
     assert "".join(out.split()) == "".join(DOC.split())
     assert "「一つ」\n「二つ」\n「三つ」" in out and "・本音\n・時期\n・すること" in out
     assert "「四文目。本当です」と" in out
-    assert all(len(p.split("\n")) <= 3 for p in out.strip().split("\n\n"))
+    assert all(len(p.split("\n")) <= 6 for p in out.strip().split("\n\n"))
 
 
 def test_layout_gathers_one_line_paragraphs():

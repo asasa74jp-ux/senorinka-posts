@@ -25,7 +25,7 @@ MOON_SHARE_MIN = 0.6  # 月の星座が一日の中で変わる日は、これ�
 ADULT_AGE = 18
 
 TEXT_FIELDS = ["situation", "questions", "empathy", "kantei_feeling", "not_your_fault", "client_character",
-               "partner_character", "answer", "honne", "silence_reason", "honest", "future", "other_answers",
+               "client_inner", "partner_character", "answer", "honne", "silence_reason", "honest", "future", "other_answers",
                "not_yet", "closing"]
 LIST_FIELDS = {"kokoroatari": 3}
 SCHEMA = {
@@ -129,6 +129,10 @@ def stars_line(who: str, stars: dict[str, str]) -> str:
     return f"{who}は太陽が{stars['太陽']}、月{'は' if moon.endswith('あたり') else 'が'}{moon}にある方です。"
 
 
+def star_line(head: str, sign: str | None, tail: str) -> str:
+    return f"{head}{sign}{tail}" if sign else ""
+
+
 def parse_materials(text: str) -> dict[tuple[str, str], str]:
     """「月｜かに座｜身内の安心が…」の行を読む。"""
     out = {}
@@ -174,16 +178,19 @@ def build_document(template: str, inp: dict, result: dict, card: dict | None) ->
     values = {
         "name": inp["name"], "partner": partner,
         "client_stars": stars_line(f"{inp['name']}様", inp["client_stars"]),
-        "partner_intro": (f"{partner}のことも、星から視ていきます。" if inp["partner_stars"]
+        "client_sun": star_line(f"{inp['name']}様の太陽は", inp["client_stars"].get("太陽"), "です。"),
+        "client_moon": star_line("けれど月は", inp["client_stars"].get("月"), "にあります。"),
+        "partner_sun": star_line(f"{partner}の太陽は", inp["partner_stars"].get("太陽"), "です。"),
+        "partner_intro": (f"続いて、{partner}を星から視ていきます。" if inp["partner_stars"]
                           else f"{partner}のことは、カードから視ていきます。"),
-        "card_block": (f"{partner}の本音をカードで視ると「{card['name']}」の{card['position']}が出てきました。"
+        "card_block": (f"{partner}の本音をカードで視ると「{card['name']}」の{card['position']}が出てきました。\n"
                        if card else ""),
         "partner_stars": stars_line(partner, inp["partner_stars"]),
         "question_line": ("では、なぜお返事は届かないのか。" if stopped
                           else "では、なぜ言葉にしてくれないのか。"),
         "silence_block": (f"{partner}の沈黙は「{silence['name']}」です。"
                           if stopped and silence else ""),
-        "told": f"{partner}のお気持ちと" + ("沈黙の理由" if stopped else "言葉にできない理由"),
+        "told": f"{partner}のお気持ちと" + ("沈黙の理由" if stopped else "言葉にできない理由") + "、本音の入り口",
     }
     # 18歳未満の方には、本鑑定の案内を入れない
     doc = re.sub(r"\{\{#CTA\}\}(.*?)\{\{/CTA\}\}", "" if minor else r"\1", template, flags=re.S)

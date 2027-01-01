@@ -1,6 +1,6 @@
 """鑑定書を、スマホの公式LINEで読みやすい改行にする（言葉は変えず、改行と空行だけ直す）。
 
-2〜3行をひとまとまりにして、まとまりの間に空行を入れる。1行だけの段落が続くときは寄せる。
+雛形の段落（数行のまとまり）はそのまま残し、まとまりの間に空行を入れる。1行だけの段落が続くときは寄せる。
 「」や（）の中では分けない。
 """
 
@@ -20,10 +20,10 @@ def _sentences(line: str) -> list[str]:
 
 
 def _chunks(lines: list[str]) -> list[list[str]]:
-    """4行以上のまとまりは、2〜3行ずつに分ける（1行だけを余らせない）。箇条書きは分けない。"""
-    if len(lines) <= 3 or any(x.startswith("・") for x in lines):
+    """7行以上の長いまとまりだけ、3行前後ずつに分ける（1行だけを余らせない）。箇条書きは分けない。"""
+    if len(lines) <= 6 or any(x.startswith("・") for x in lines):
         return [lines]
-    size = 2 if len(lines) == 4 else 3
+    size = 3
     return [lines[:size]] + _chunks(lines[size:])
 
 
