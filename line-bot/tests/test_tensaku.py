@@ -156,3 +156,25 @@ def test_repeated_name_and_memo_words():
                  [review(answer(), points=["client_character と empathy を直した"])])
     memo = k.summary_memo(out)
     assert "相談者の性格 と 共感 を直した" in memo and "字数を確認" not in memo and "既婚の可能性" in memo
+
+
+def test_style_notes_find_choppy_and_repeated_words():
+    assert t.style_notes({"a": "彼は、手紙を、嬉しく受け取りました。"})
+    assert t.style_notes({"a": "まだ、残されています。"})
+    assert t.style_notes({"a": "Aではなく光です。Bではなく花です。Cではなく海です。"})
+    assert t.style_notes({"a": "彼は手紙を嬉しく受け取ったと視えました。\nけれど、返す言葉に迷っています。"}) == []
+
+
+def test_style_notes_ask_again_but_do_not_reject():
+    plain = answer()
+    bad = answer(honest=plain["honest"] + "\n彼は、今も、迷っています。")
+    out, calls = run(values(), plain, [review(bad), review(plain)])
+    assert len(calls) == 2 and any("読点" in p for p in calls[1][1]) and out["tensaku"]["used"]
+
+
+def test_style_retry_failure_keeps_first_edit():
+    good = answer()
+    bad = answer(honest=good["honest"] + "\n彼は、今も、迷っています。")
+    out, calls = run(values(), good, [review(bad), RuntimeError("混雑")])
+    assert len(calls) == 2 and out["tensaku"]["used"] and "彼は、今も、" in out["document"]
+    assert any("読み直してほしい所" in p for p in out["tensaku"]["points"])

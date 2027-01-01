@@ -91,6 +91,34 @@ def extra_checks(result: dict, inp: dict, stars: dict, card: dict | None, new_st
     return problems
 
 
+# 続くと機械が書いたように見える言い方と、鑑定書全体で使ってよい回数
+OVERUSED = {"ではなく": 2, "かもしれません": 1, "可能性": 2, "のでしょう": 3, "のだと思います": 2, "からこそ": 2,
+            "ではないでしょうか": 1, "静かに": 2, "そっと": 1, "心の奥": 2}
+COMMA_OK = ("では、", "けれど、", "でも、", "ただ、", "だから、", "そして、", "それなのに、", "それでも、", "その一方で、")
+
+
+def style_notes(result: dict) -> list[str]:
+    """読点の打ちすぎと、機械が書いたような言い回し（不合格にはせず、やり直しのときに直してもらう）。"""
+    text = "\n".join("\n".join(v) if isinstance(v, list) else str(v)
+                     for k, v in result.items() if k not in ("safety", "contact_stopped", "review_reasons"))
+    notes, choppy = [], []
+    for sentence in (x.strip() for x in re.split(r"(?<=[。！？])|\n", text)):
+        body = next((sentence[len(w):] for w in COMMA_OK if sentence.startswith(w)), sentence)
+        count = body.count("、")
+        # 読点が3つ以上、短い文に2つ以上、または5字以下の切れ端のあとに打っている文
+        if count >= 3 or (count == 2 and len(body) < 40) or (count and len(body) < 30 and body.index("、") <= 5):
+            choppy.append(f"「{sentence[:24]}」")
+    if choppy:
+        notes.append(f"読点が多く、途切れて読める文があります：{'、'.join(choppy[:6])}")
+    many = [f"「{w}」{text.count(w)}回" for w, limit in OVERUSED.items() if text.count(w) > limit]
+    if many:
+        notes.append(f"同じ言い方が続いて、機械が書いた文に見えます：{'、'.join(many)}")
+    ends = [m[-4:] for m in re.findall(r"[^。！？\n]+(?=[。！？])", text)]
+    if any(a == b == c for a, b, c in zip(ends, ends[1:], ends[2:])):
+        notes.append("同じ語尾の文が3つ続いています。")
+    return notes
+
+
 def stars_text(stars: dict[str, str], materials: dict) -> str:
     """添削のときに渡す星の材料。太陽と月は星座名つき、ほかの星は性質だけ（文に名前を書かせないため）。"""
     lines = []
@@ -116,7 +144,7 @@ def build_system(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, r
         "under_18": "はい" if age is not None and age < ito.ADULT_AGE else "いいえ",
         "length": (f"固定文と改行を入れた鑑定書全体で{ito.TOTAL_RANGE[0]}〜{ito.TOTAL_RANGE[1]}字（今は{out['chars']}字）" if new_style
                    else f"cta_reading と cta_proposal を除いた項目の合計で1400〜1700字（今は{out['chars']}字）"),
-        "problems": "\n".join(f"- {p}" for p in out["problems"] + out["warnings"]) or "なし",
+        "problems": "\n".join(f"- {p}" for p in out["problems"] + out["warnings"] + style_notes(out["result"])) or "なし",
         "field_rules": recipe["itoyomi_prompt.txt" if new_style else "prompt.txt"],
         "writing_rules": recipe["free_reading_writing_rules.md"], "fb_rules": recipe["fb_rules.md"],
         "voices": recipe["client_voices.md"], "cases": guide["tensaku_cases.txt"],
@@ -135,10 +163,16 @@ def edit(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, ask, rout
     draft, assemble = out["result"], out["assemble"]
     schema = schema_for(ito.SCHEMA if new_style else base.OUTPUT_SCHEMA)
     system = build_system(out, inp, stars, recipe, guide, route)
-    best, review, problems = None, None, []
+    best, review, problems, notes = None, None, [], []
     checks = list(out.get("review") or [])
     for _ in range(MAX_TRIES):
-        review = ask(system, problems, schema, MESSAGE)
+        try:
+            review = ask(system, problems + notes, schema, MESSAGE)
+        except Exception:
+            if best is None or best["problems"]:
+                raise
+            log.warning("言い回しのやり直しに失敗したので、1回目の添削を使います")
+            break
         checks += [str(r).strip()[:60] for r in review["human_check"] if str(r).strip()]
         revised = {**draft, **review["revised"]}
         if (revised.get("safety") or "").strip():  # 下書きは残し、人の目で確かめてもらう
@@ -150,18 +184,19 @@ def edit(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, ask, rout
                 revised[k] = draft[k]
         made = assemble(revised)
         problems = made["problems"] + extra_checks(made["result"], inp, stars, out.get("card"), new_style)
-        if best is None or len(problems) < len(best["problems"]):
-            best = {**made, "problems": list(problems), "edit": review}
-        if not problems:
+        notes = style_notes(made["result"])
+        if best is None or (len(problems), len(notes)) < (len(best["problems"]), len(best["notes"])):
+            best = {**made, "problems": list(problems), "notes": notes, "edit": review}
+        if not problems and not notes:
             break
     report = {"before": out["document"], "scores": (best or {}).get("edit", review)["scores"],
               "good": (best or {}).get("edit", review)["good"], "used": False, "verdict": "要修正"}
     merged = {**out, "review": list(dict.fromkeys(checks))}
     if best and len(best["problems"]) <= len(out["problems"]):
-        done = best.pop("edit")
+        done, left = best.pop("edit"), best.pop("notes")
         merged |= best
         merged["status"] = "未合格" if best["problems"] else "合格"
-        report |= {"used": True, "points": done["points"][:3],
+        report |= {"used": True, "points": done["points"][:3] + [f"読み直してほしい所：{n}" for n in left],
                    "verdict": "要修正" if best["problems"] else done["verdict"]}
     elif best is None:
         report["points"] = ["命や安全に関わる内容の可能性があるので、文は直していません。送る前に必ず確かめてください。"]
