@@ -125,7 +125,7 @@ def extract_bubbles(blocks: list[dict]) -> list[str] | None:
     blanks = sum(kind == "blank" for kind, _ in all_items)
     solid = len(all_items) - blanks
     multi = sum("\n" in text for _, text in all_items)  # 中に改行がある段落が多ければ、1段落＝1ブロックの書き方
-    line_mode = blanks > 0 and blanks * 6 >= solid and multi * 5 < solid
+    line_mode = blanks > 0 and blanks * 3 >= solid and multi * 5 < solid
     bubbles = [_join(g, line_mode) for g in groups]
     return [b for b in bubbles if b.strip()]
 
