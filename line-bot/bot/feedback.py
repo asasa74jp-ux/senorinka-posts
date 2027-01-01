@@ -1,7 +1,7 @@
 """「感想」と送られたときに、お礼のカードを1枚返す。
 
 - カードは大アルカナ22枚の正位置だけ。文は決まったもの（シートの「感想カード」タブ）を使い、AIには書かせない
-- お礼は1人1回。感想は「感想」タブに保存する（ふつうの感想では知らせを送らない）
+- お礼は1人1回（せのりんかさん本人はお試し用に何回でも）。感想は「感想」タブに保存する（ふつうの感想では知らせを送らない）
 - 命・お金・苦情の言葉があるとき、鑑定書をまだ送っていない方には、自動で返さず知らせるだけにする
 - ログに、お名前と感想の中身を出さない
 """
@@ -95,7 +95,8 @@ class Feedback:
             self._tell("「感想」のメッセージに【本鑑定希望】が入っています。お返事をお願いします。")
         if not body_of(raw_text):
             return [content.text("感想_一言お願い")]
-        if any(r["ユーザーID"] == user_id and r["カード"] for r in rows):
+        is_owner = content.setting("自分のLINEユーザーID") == user_id  # お試し用に、本人だけは何回でも引ける
+        if not is_owner and any(r["ユーザーID"] == user_id and r["カード"] for r in rows):
             save("2回目の文")
             return [content.text("感想_2回目")]
         if not content.cards:
