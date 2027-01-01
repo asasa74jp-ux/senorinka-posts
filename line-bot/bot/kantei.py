@@ -548,6 +548,7 @@ class KanteiWriter:
         self.new_style = new_style
         self.recipe = recipe or NotionRecipe(notion)
         self._ask = ask
+        self.on_done = None  # 書き終わったら呼ぶ（せのりんかさんのLINEへのお知らせ）
 
     @property
     def ask(self):
@@ -640,9 +641,11 @@ class KanteiWriter:
         except Exception as exc:  # noqa: BLE001
             log.exception("鑑定書の自動作成に失敗しました（%s）", page_id)
             self._patch_page(page_id, None, f"【自動作成できませんでした】{exc}"[:2000])
+            self._done(page_id)
             return {"status": "失敗"}
         if out["status"] == "要確認":
             self._patch_page(page_id, None, summary_memo(out))
+            self._done(page_id)
             return out
         if self.use_tensaku and self.use_tensaku(user_id):  # 添削を通す方の分は、スマホ用の改行にする
             from .layout import phone_layout
@@ -656,7 +659,16 @@ class KanteiWriter:
             except Exception:  # noqa: BLE001 - 下書きを残せなくても、鑑定書はできている
                 log.exception("添削前の下書きを残せませんでした（%s）", page_id)
         log.info("鑑定書を自動作成しました（%s, %s）", page_id, out["status"])
+        self._done(page_id)
         return out
+
+    def _done(self, page_id: str) -> None:
+        """書き終わりのお知らせ。失敗しても、鑑定書づくりには影響させない。"""
+        if self.on_done:
+            try:
+                self.on_done(page_id)
+            except Exception:  # noqa: BLE001
+                log.exception("鑑定書のお知らせを送れませんでした（%s）", page_id)
 
     def write_in_background(self, page_id: str, values: dict[str, str], user_id: str = "") -> None:
         threading.Thread(target=self.write, args=(page_id, values, user_id), daemon=True).start()

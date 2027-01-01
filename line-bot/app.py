@@ -25,7 +25,7 @@ from linebot.v3.messaging import (
     ReplyMessageRequest,
     TextMessage,
 )
-from linebot.v3.webhooks import FollowEvent, MessageEvent, TextMessageContent
+from linebot.v3.webhooks import FollowEvent, MessageEvent, PostbackEvent, TextMessageContent
 
 from bot import activity
 from bot.content import ContentStore, JsonSource, load_default_tables
@@ -139,11 +139,23 @@ def push_texts(user_id: str, texts: list[str], retry_key: str) -> None:
             x_line_retry_key=retry_key)
 
 
+def push_messages(user_id: str, messages: list, retry_key: str) -> None:
+    with ApiClient(line_config) as api_client:
+        MessagingApi(api_client).push_message(
+            PushMessageRequest(to=user_id, messages=messages), x_line_retry_key=retry_key)
+
+
 delivery = None
+approval = None
 if notion_sink and access_token:
     from bot.delivery import Delivery
 
     delivery = Delivery(notion_sink, push_texts)
+    if kantei_writer:  # できた鑑定書を自分のLINEに届けて、ボタン1つで送れるようにする
+        from bot.approve import Approval
+
+        approval = Approval(store, delivery, push_messages)
+        kantei_writer.on_done = approval.notify
     interval = int(os.environ.get("DELIVERY_CHECK_SECONDS", "60"))
     if interval > 0:
         delivery.start(interval)
@@ -205,6 +217,19 @@ def display_name(user_id: str) -> str:
             return MessagingApi(api_client).get_profile(user_id).display_name or ""
     except Exception:  # noqa: BLE001
         return ""
+
+
+@handler.add(PostbackEvent)
+def on_postback(event: PostbackEvent) -> None:
+    if approval is None:
+        return
+    user_id = getattr(event.source, "user_id", None) or ""
+    try:
+        reply = approval.handle(user_id, event.postback.data or "")
+        if reply:
+            send_replies(event.reply_token, [Reply(reply)])
+    except Exception:  # noqa: BLE001
+        log.exception("ボタンの処理中にエラーが起きました")
 
 
 @handler.add(FollowEvent)
