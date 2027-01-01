@@ -185,3 +185,16 @@ def test_several_names_need_a_check():
     assert k.has_several_names({key: "まみ・はな・りく　1990年1月1日"})
     assert not k.has_several_names({key: "あさみ　19850704、女性"})
     assert not k.has_several_names({key: "山田 花子、1990年1月1日"})
+
+
+def test_direct_route_draft_gets_star_materials():
+    recipe = Recipe()
+    recipe.get = lambda max_age=0: {**OLD, "prompt.txt": "材料:{{client_materials}}|{{partner_materials}}|{{pair_material}}"}
+    seen = []
+
+    def ask(system, problems, schema=None, message=""):
+        seen.append(system)
+        return result()
+
+    k.KanteiWriter(None, recipe=recipe, ask=ask)._create(DIRECT, "me")
+    assert "責任感が強い" in seen[0] and "頭で考えてから動く" in seen[0] and "{{" not in seen[0].split("\n")[0]

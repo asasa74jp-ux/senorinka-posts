@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from . import aisho
 from . import kantei as base
 from .records import now_jst
 from .stars import SIGNS, STARS, planet_signs
@@ -109,7 +110,9 @@ def build_input(values: dict[str, str]) -> dict:
     # なりたい未来の「結婚したい」で「続いている関係」と間違えないよう、今の状況だけで決める
     relation = "続いている関係" if now == "夫婦" else base.guess_relation(f"{now}\n{inp['pain']}")
     today = now_jst().date()
-    return {**inp, "relation": relation, "client_stars": client, "partner_stars": partner, "silence_type": silence,
+    ages = [age_of(me["date"], today), age_of(his["date"], today)]
+    minor = any(a is not None and a < ADULT_AGE for a in ages)  # 18歳未満の方がいるときは、相性は出さない
+    return {**inp, "pair_keys": [] if minor else aisho.pair_keys(me, his), "relation": relation, "client_stars": client, "partner_stars": partner, "silence_type": silence,
             "client_age": age_of(me["date"], today), "partner_age": age_of(his["date"], today)}
 
 
@@ -254,6 +257,7 @@ def create(inp: dict, recipe: dict[str, str], ask, card: dict | None = None) -> 
         "wish": inp["wish"],
         "client_materials": material_lines(inp["client_stars"], materials),
         "partner_materials": material_lines(inp["partner_stars"], materials),
+        "pair_material": aisho.pair_material(inp.get("pair_keys") or [], materials),
         "card": f"「{card['name']}」の{card['position']}" if card else "なし（引いていない）",
         "silence_name": silence["name"] if silence else "なし",
         "silence_flow": materials.get(("沈黙", silence["name"]), "なし") if silence else "なし",

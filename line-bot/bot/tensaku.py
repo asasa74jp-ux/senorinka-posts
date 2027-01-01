@@ -16,6 +16,7 @@ import logging
 import re
 import unicodedata
 
+from . import aisho
 from . import itoyomi_kantei as ito
 from . import kantei as base
 from .stars import SIGNS
@@ -141,12 +142,14 @@ def build_system(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, r
     new_style = out.get("style") == "糸よみ版"
     materials = ito.parse_materials(recipe.get("star_materials.txt", ""))
     card, silence = out.get("card"), out.get("silence")
+    pair = aisho.pair_material(stars.get("pair_keys") or [], materials)
     age = stars.get("client_age")
     values = {
         "route": route, "form": "糸よみ版の型" if new_style else "カード1枚の型", "relation_type": out["relation"],
         "name": inp["name"], "partner": inp["partner"], "consult": inp["consult"], "pain": inp["pain"], "wish": inp["wish"],
         "client_materials": stars_text(stars["client"], materials),
         "partner_materials": stars_text(stars["partner"], materials),
+        "pair_material": pair,
         "card": f"「{card['name']}」の{card['position']}" if card else "なし（引いていない）",
         "silence_name": silence["name"] if silence else "なし",
         "under_18": "はい" if age is not None and age < ito.ADULT_AGE else "いいえ",
@@ -162,7 +165,10 @@ def build_system(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, r
     values["field_rules"] = base.fill_vars(values["field_rules"], {
         **values, "silence_type": values["silence_name"], "silence_flow": flow,
         **({} if new_style or not card else {"card": card["name"], "position": card["position"]})})
-    return base.fill_vars(guide["tensaku_prompt.txt"], values)
+    system = base.fill_vars(guide["tensaku_prompt.txt"], values)
+    if pair != "なし":
+        system += f"\n\n## お二人の相性の材料（下書きがこれをもとに書いた文は残してよい。星の名前は書かない）\n{pair}"
+    return system
 
 
 def edit(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, ask, route: str) -> dict:

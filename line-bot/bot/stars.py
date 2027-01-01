@@ -66,17 +66,21 @@ def longitudes(at: datetime) -> dict[str, float]:
     return out
 
 
+def day_longitudes(born: date, hour: int | None = None, minute: int = 0) -> list[dict[str, float]]:
+    """生まれた時刻の黄経。時間が分からないときは、その日の0時から24時までを30分ごとに。"""
+    start = datetime(born.year, born.month, born.day, tzinfo=JST)
+    if hour is not None:
+        return [longitudes(start + timedelta(hours=hour, minutes=minute))]
+    return [longitudes(start + timedelta(minutes=30 * i)) for i in range(49)]
+
+
 def planet_signs(born: date, hour: int | None = None, minute: int = 0) -> dict[str, dict]:
     """{"太陽": {"sign": "みずがめ座", "share": 1.0, "certain": True}, ...}
 
     時間が分からないときは、その日の0時から24時までを30分ごとに見て、長くいる星座を採る。
     share はその星座にいる時間の割合。
     """
-    start = datetime(born.year, born.month, born.day, tzinfo=JST)
-    if hour is not None:
-        samples = [longitudes(start + timedelta(hours=hour, minutes=minute))]
-    else:
-        samples = [longitudes(start + timedelta(minutes=30 * i)) for i in range(49)]
+    samples = day_longitudes(born, hour, minute)
     result = {}
     for star in STARS:
         sign, count = Counter(SIGNS[int(s[star] // 30)] for s in samples).most_common(1)[0]

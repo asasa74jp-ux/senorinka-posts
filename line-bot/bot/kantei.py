@@ -304,6 +304,15 @@ def check_silence(document: str, partner: str, silence: dict | None) -> list[str
     return [] if silence_paragraph(partner, silence) in document else ["沈黙タイプの段落が、決まった文のまま入っていません。"]
 
 
+STAR_INPUTS = ["client_materials", "partner_materials", "pair_material"]
+
+
+def check_star_names(text: str) -> list[str]:
+    """太陽と月の星座は添削で確かめる（計算どおりの名前は残せる）。ここではほかの星の名前を見る。"""
+    named = [w for w in ("水星", "金星", "火星") if w in text]
+    return [f"星の名前は書かないでください：{'、'.join(named)}"] if named else []
+
+
 # ---- テンプレートへの差し込み ----
 def fill_vars(text: str, values: dict) -> str:
     return re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0), text)
@@ -461,6 +470,8 @@ def create_kanteisho(inp: dict, recipe: dict[str, str], ask, card: dict | None =
         "silence": silence_paragraph(inp["partner"], silence),
         "silence_type": f"{silence['name']}({silence['description']})" if silence else "なし",
         "relation_type": inp["relation"],
+        # 星の材料（指示文に {{client_materials}} などがあるときだけ使われる）
+        **{k: inp.get(k) or "なし" for k in STAR_INPUTS},
     }
     filled_prompt = fill_vars(recipe["prompt.txt"], values)
     short = count_chars(inp["consult"] + inp["pain"] + inp["wish"]) < SHORT_CONSULT_CHARS
@@ -477,6 +488,8 @@ def create_kanteisho(inp: dict, recipe: dict[str, str], ask, card: dict | None =
         document = build_document(template, cta, result, values)
         if inp["partner"] == "彼":  # 名前を聞いていないときの「彼さん」は不自然なので「彼」にする
             document = document.replace("彼さん", "彼")
+        if any(inp.get(k) not in (None, "", "なし") for k in STAR_INPUTS):
+            problems += check_star_names(ai_text(result, AI_FIELDS + CTA_FIELDS))
         left = [s for s in LEFTOVER.findall(document) if s not in json.dumps(result, ensure_ascii=False)]
         if left:
             problems.append(f"雛形に書き残しがあります：{'、'.join(dict.fromkeys(left))}")
@@ -579,12 +592,13 @@ class KanteiWriter:
 
     def _create_reading(self, values: dict[str, str], user_id: str) -> dict:
         if not (self.new_style and self.new_style(user_id)):
-            inp = build_input(values)
+            inp = self._with_stars(build_input(values), values)
             return self._edit(create_kanteisho(inp, self.recipe.get(), self.ask), inp, values, user_id)
         from . import itoyomi_kantei as ito
 
         inp = ito.build_input(values)
         if inp["relation"] == "続いている関係":  # 今までの文章のまま、見出しと記号だけ外す
+            inp = self._with_stars(inp, values)
             out = create_kanteisho(inp, self.recipe.get(), self.ask)
             if out.get("document"):
                 out["review"] = ito.review_reasons(inp)
@@ -601,6 +615,22 @@ class KanteiWriter:
                 "※糸よみ版のレシピが読めなかったため、今までの型で作りました。", out.get("note")]))}
         return self._edit(ito.create(inp, recipe, self.ask), inp, values, user_id)
 
+    def _with_stars(self, inp: dict, values: dict[str, str]) -> dict:
+        """今までの型にも、お二人の星の材料を渡す。読めないときは、星なしで作る。"""
+        try:
+            from . import aisho
+            from . import itoyomi_kantei as ito
+
+            full = ito.build_input(values)
+            materials = ito.parse_materials(self.recipe.get_itoyomi()["star_materials.txt"])
+            return {**inp,
+                    "client_materials": ito.material_lines(full["client_stars"], materials) or "なし",
+                    "partner_materials": ito.material_lines(full["partner_stars"], materials) or "なし",
+                    "pair_material": aisho.pair_material(full["pair_keys"], materials)}
+        except Exception:  # noqa: BLE001 - 星の材料がなくても、鑑定書は作る
+            log.exception("星の材料を読めませんでした")
+            return inp
+
     def _edit(self, out: dict, inp: dict, values: dict[str, str], user_id: str) -> dict:
         """できた鑑定書を添削する。何があっても、下書きは必ず残す。"""
         try:
@@ -610,7 +640,8 @@ class KanteiWriter:
             from . import tensaku
 
             full = ito.build_input(values)
-            stars = {"client": full["client_stars"], "partner": full["partner_stars"], "client_age": full["client_age"]}
+            stars = {"client": full["client_stars"], "partner": full["partner_stars"], "client_age": full["client_age"],
+                     "pair_keys": full["pair_keys"]}
             try:
                 recipe = self.recipe.get_itoyomi()
             except Exception:  # noqa: BLE001 - 星の材料が読めないときは、星なしで添削する
