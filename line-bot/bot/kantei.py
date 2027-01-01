@@ -97,6 +97,13 @@ def parse_name(answer: str) -> str:
     return first[:20]
 
 
+def has_several_names(values: dict[str, str]) -> bool:
+    """「まみ・はな・りく」のように、名前の欄に複数の名前が並んでいるか。"""
+    me = next((v for k, v in values.items() if k.startswith("ご本人")), "") or ""
+    head = re.split(r"\d|生年月日|性別|女性|男性", _nfkc(me), maxsplit=1)[0]
+    return bool(re.search(r"[^\s・/&+、,]\s*[・/&+、,]\s*[^\s・/&+、,]", head))
+
+
 def parse_month_day(answer: str) -> tuple[int | None, int | None]:
     s = _nfkc(answer)
     m = re.search(r"(?:19|20)\d{2}[^\d]{0,3}(\d{1,2})[^\d]{1,3}(\d{1,2})", s)
@@ -563,6 +570,13 @@ class KanteiWriter:
             r.raise_for_status()
 
     def _create(self, values: dict[str, str], user_id: str) -> dict:
+        out = self._create_reading(values, user_id)
+        if has_several_names(values):  # 表示名の最初だけを呼び名にしてよいか、人が確かめる
+            out = {**out, "review": list(dict.fromkeys([*(out.get("review") or []),
+                                                       "呼び名の確認（名前の欄に複数の名前があるかもしれません）"]))}
+        return out
+
+    def _create_reading(self, values: dict[str, str], user_id: str) -> dict:
         if not (self.new_style and self.new_style(user_id)):
             inp = build_input(values)
             return self._edit(create_kanteisho(inp, self.recipe.get(), self.ask), inp, values, user_id)

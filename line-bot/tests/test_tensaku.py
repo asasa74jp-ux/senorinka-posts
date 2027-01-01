@@ -178,3 +178,10 @@ def test_style_retry_failure_keeps_first_edit():
     out, calls = run(values(), good, [review(bad), RuntimeError("混雑")])
     assert len(calls) == 2 and out["tensaku"]["used"] and "彼は、今も、" in out["document"]
     assert any("読み直してほしい所" in p for p in out["tensaku"]["points"])
+
+
+def test_several_names_need_a_check():
+    key = "ご本人（お名前・生年月日）"
+    assert k.has_several_names({key: "まみ・はな・りく　1990年1月1日"})
+    assert not k.has_several_names({key: "あさみ　19850704、女性"})
+    assert not k.has_several_names({key: "山田 花子、1990年1月1日"})
