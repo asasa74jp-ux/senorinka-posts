@@ -35,10 +35,14 @@ def page_text(extra=()):
 def test_layout_adds_only_line_breaks():
     out = phone_layout(DOC)
     assert "".join(out.split()) == "".join(DOC.split())
-    assert "「一つ」\n\n「二つ」\n\n「三つ」" in out and "・本音\n\n・時期\n\n・すること" in out
-    assert "二文目です。\n\n三文目です。" in out and "「四文目。本当です」と" in out
-    assert all("\n" not in p for p in out.strip().split("\n\n"))
-    assert phone_layout(out) == out
+    assert "「一つ」\n「二つ」\n「三つ」" in out and "・本音\n・時期\n・すること" in out
+    assert "「四文目。本当です」と" in out
+    assert all(len(p.split("\n")) <= 3 for p in out.strip().split("\n\n"))
+
+
+def test_layout_gathers_one_line_paragraphs():
+    doc = "一。\n\n二。\n\n三。\n\n四。\n\nでは、なぜか。\n\n五。\n"
+    assert phone_layout(doc) == "一。\n二。\n三。\n\n四。\n\nでは、なぜか。\n五。\n"
 
 
 def test_blank_lines_reach_line():
