@@ -271,9 +271,9 @@ class Router:
         if not is_open(content.setting("診断の受付", "停止")):
             return [Reply(content.text("診断_受付停止中"))]
         receipts = self.records.list_receipts()
-        # 新しい型を自分だけで試している間は、ご自分のLINEからは何度でも申し込める
-        testing = (content.setting("新しい鑑定書の型") == "自分だけ"
-                   and content.enabled_for("新しい鑑定書の型", user_id))
+        # 新しい型や添削を「自分だけ」で試している間は、ご自分のLINEからは何度でも申し込める
+        testing = any(content.setting(key) == "自分だけ" and content.enabled_for(key, user_id)
+                      for key in ("新しい鑑定書の型", "鑑定書の添削"))
         if not testing and any(r.user_id == user_id for r in receipts):
             return [Reply(content.text("診断_受付済み"))]
         if len(receipts) >= parse_limit(content.setting("診断の受付上限", "0")):

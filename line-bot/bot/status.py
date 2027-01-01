@@ -183,6 +183,11 @@ def diagnose(source, notion=None, line_config=None, callback_url: str = "",
                 if mode != "停止":
                     kantei.recipe.get_itoyomi(max_age=0)
                     lines.append("  OK　Notionのレシピ「糸よみ版」を読めました")
+                edit_mode = content.setting("鑑定書の添削", "停止")
+                lines.append(f"  　鑑定書の添削：{edit_mode}")
+                if edit_mode != "停止":
+                    kantei.recipe.get_tensaku(max_age=0)
+                    lines.append("  OK　Notionの「鑑定書添削ルール」を読めました")
             lines.append("  　申し込みが来ると、数分で鑑定書がNotionに入ります（対応状況は「鑑定文作成中」）")
         except Exception as exc:  # noqa: BLE001
             ok = False

@@ -1,0 +1,171 @@
+"""できあがった無料鑑定書を、お客様に送る前に一度添削する（せのりんか専用・無料鑑定添削）。
+
+下書き → 添削（Claudeが8つの基準で見て、直した全項目を返す） → 同じテンプレートに差し込み直す → チェック
+  → せのりんかさんが読んで「送付する」にしたときだけ送る（ここは今までと同じ）。
+
+・糸よみアプリ経由（糸よみ版の型）と、公式LINEの直接回答（今までの型）の両方に使う
+・固定文・カード・星の計算は変えない。AIが直せるのは、もともとAIが書く項目だけ
+・添削がうまくいかないとき、チェックに通らないときは、下書きのまま残す（鑑定書が無くなることはない）
+・添削の指示文と成約例のまとめは、Notionの非公開ページ「せのりんかBot 鑑定書添削ルール」から読む
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+
+from . import itoyomi_kantei as ito
+from . import kantei as base
+from .stars import SIGNS
+
+log = logging.getLogger(__name__)
+
+SETTING = "鑑定書の添削"
+RECIPE_TITLE = "せのりんかBot 鑑定書添削ルール"
+RECIPE_FILES = ["tensaku_prompt.txt", "tensaku_cases.txt"]
+MAX_TRIES = 2  # 添削は1回＋やり直し1回
+MESSAGE = "上の下書きを添削し、直した全項目と、添削の結果をJSONで書いてください。"
+CRITERIA = {
+    "feeling": "奥の感情", "letter": "手紙の温かさ", "stars": "星からの人物像", "answer": "一番の問いへの答え",
+    "gap": "望む未来との差", "rhythm": "緩急", "paid": "本鑑定の価値", "honest": "断定・不安・作り話なし",
+}
+VERDICTS = ["送信OK", "微修正", "要修正"]
+
+
+def schema_for(revised: dict) -> dict:
+    text = {"type": "string"}
+    return {
+        "type": "object",
+        "properties": {
+            "scores": {"type": "object", "properties": {k: {"type": "string", "enum": ["○", "△", "×"]} for k in CRITERIA},
+                       "required": list(CRITERIA), "additionalProperties": False},
+            "good": text,
+            "points": {"type": "array", "items": text},
+            "revised": revised,
+            "verdict": {"type": "string", "enum": VERDICTS},
+            "human_check": {"type": "array", "items": text},
+        },
+        "required": ["scores", "good", "points", "revised", "verdict", "human_check"],
+        "additionalProperties": False,
+    }
+
+
+def _numbers(text: str) -> set[str]:
+    t = base._nfkc(text).translate(str.maketrans("一二三四五六七八九", "123456789"))
+    return set(re.findall(r"\d+", t))
+
+
+def extra_checks(result: dict, inp: dict, stars: dict, card: dict | None, new_style: bool) -> list[str]:
+    """相談文に無い数字や、計算していない星、引いていないカードが混ざっていないか。"""
+    problems = []
+    text = base._nfkc("\n".join("\n".join(v) if isinstance(v, list) else str(v)
+                                for k, v in result.items() if k not in ("safety", "contact_stopped", "review_reasons")))
+    told = _numbers("\n".join([inp["consult"], inp["pain"], inp["wish"]]))
+    made = [m.group(0) for m in re.finditer(r"(\d+)(?:年|[かヶカケ]月|週間|日|回|歳|人)", text)
+            if m.group(1) not in told | {"1", "2"}]
+    if made:
+        problems.append(f"相談文に無い数字があります：{'、'.join(dict.fromkeys(made))}")
+    if not new_style:  # 糸よみ版は、星の名前をAIに書かせないチェックがもともとある
+        known = {who[s].replace("あたり", "") for who in (stars["client"], stars["partner"]) for s in ("太陽", "月") if s in who}
+        wrong = [s for s in SIGNS if s in text and s not in known] + [s for s in ("水星", "金星", "火星") if s in text]
+        if wrong:
+            problems.append(f"書かないことになっている星・星座の名前があります：{'、'.join(wrong)}")
+    drawn = card["name"] if card else ""
+    others = [c for c in base.DECK if "の" in c and c != "運命の輪" and re.search(re.escape(c) + r"(?!\d)", text) and c != drawn]
+    if others:
+        problems.append(f"引いていないカードの名前があります：{'、'.join(others)}")
+    return problems
+
+
+def stars_text(stars: dict[str, str], materials: dict) -> str:
+    """添削のときに渡す星の材料。太陽と月は星座名つき、ほかの星は性質だけ（文に名前を書かせないため）。"""
+    lines = []
+    for star, sign in stars.items():
+        trait = materials.get((star, sign.replace("あたり", "")), "")
+        if trait:
+            lines.append(f"- {star}（{sign}）：{trait}" if star in ("太陽", "月") else f"- {star}：{trait}")
+    return "\n".join(lines) or "なし（星の話は足さない）"
+
+
+def build_system(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, route: str) -> str:
+    new_style = out.get("style") == "糸よみ版"
+    materials = ito.parse_materials(recipe.get("star_materials.txt", ""))
+    card, silence = out.get("card"), out.get("silence")
+    age = stars.get("client_age")
+    values = {
+        "route": route, "form": "糸よみ版の型" if new_style else "カード1枚の型", "relation_type": out["relation"],
+        "name": inp["name"], "partner": inp["partner"], "consult": inp["consult"], "pain": inp["pain"], "wish": inp["wish"],
+        "client_materials": stars_text(stars["client"], materials),
+        "partner_materials": stars_text(stars["partner"], materials),
+        "card": f"「{card['name']}」の{card['position']}" if card else "なし（引いていない）",
+        "silence_name": silence["name"] if silence else "なし",
+        "under_18": "はい" if age is not None and age < ito.ADULT_AGE else "いいえ",
+        "length": (f"固定文と改行を入れた鑑定書全体で{ito.TOTAL_RANGE[0]}〜{ito.TOTAL_RANGE[1]}字（今は{out['chars']}字）" if new_style
+                   else f"cta_reading と cta_proposal を除いた項目の合計で1400〜1700字（今は{out['chars']}字）"),
+        "problems": "\n".join(f"- {p}" for p in out["problems"] + out["warnings"]) or "なし",
+        "field_rules": recipe["itoyomi_prompt.txt" if new_style else "prompt.txt"],
+        "writing_rules": recipe["free_reading_writing_rules.md"], "fb_rules": recipe["fb_rules.md"],
+        "voices": recipe["client_voices.md"], "cases": guide["tensaku_cases.txt"],
+        "document": out["document"], "draft": json.dumps(out["result"], ensure_ascii=False, indent=1),
+    }
+    flow = materials.get(("沈黙", silence["name"]), "なし") if silence else "なし"
+    values["field_rules"] = base.fill_vars(values["field_rules"], {
+        **values, "silence_type": values["silence_name"], "silence_flow": flow,
+        **({} if new_style or not card else {"card": card["name"], "position": card["position"]})})
+    return base.fill_vars(guide["tensaku_prompt.txt"], values)
+
+
+def edit(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, ask, route: str) -> dict:
+    """下書き out（kantei／itoyomi_kantei の結果）を添削して返す。直しきれなければ下書きの文章のまま返す。"""
+    new_style = out.get("style") == "糸よみ版"
+    draft, assemble = out["result"], out["assemble"]
+    schema = schema_for(ito.SCHEMA if new_style else base.OUTPUT_SCHEMA)
+    system = build_system(out, inp, stars, recipe, guide, route)
+    best, review, problems = None, None, []
+    checks = list(out.get("review") or [])
+    for _ in range(MAX_TRIES):
+        review = ask(system, problems, schema, MESSAGE)
+        checks += [str(r).strip()[:60] for r in review["human_check"] if str(r).strip()]
+        revised = {**draft, **review["revised"]}
+        if (revised.get("safety") or "").strip():  # 下書きは残し、人の目で確かめてもらう
+            checks.insert(0, "命や安全に関わる内容の可能性（添削で気づきました）")
+            best = None
+            break
+        for k in ("contact_stopped", "review_reasons"):  # 分かれ道の判定は、添削では変えない
+            if k in draft:
+                revised[k] = draft[k]
+        made = assemble(revised)
+        problems = made["problems"] + extra_checks(made["result"], inp, stars, out.get("card"), new_style)
+        if best is None or len(problems) < len(best["problems"]):
+            best = {**made, "problems": list(problems), "edit": review}
+        if not problems:
+            break
+    report = {"before": out["document"], "scores": (best or {}).get("edit", review)["scores"],
+              "good": (best or {}).get("edit", review)["good"], "used": False, "verdict": "要修正"}
+    merged = {**out, "review": list(dict.fromkeys(checks))}
+    if best and len(best["problems"]) <= len(out["problems"]):
+        done = best.pop("edit")
+        merged |= best
+        merged["status"] = "未合格" if best["problems"] else "合格"
+        report |= {"used": True, "points": done["points"][:3],
+                   "verdict": "要修正" if best["problems"] else done["verdict"]}
+    elif best is None:
+        report["points"] = ["命や安全に関わる内容の可能性があるので、文は直していません。送る前に必ず確かめてください。"]
+    else:
+        report["points"] = (["添削した文がチェックに通らなかったので、下書きのままにしています。"]
+                            + [f"通らなかった所：{p}" for p in problems[:2]])
+    if merged["review"]:
+        report["verdict"] = "人の確認が必要"
+    return {**merged, "tensaku": report}
+
+
+def memo_lines(report: dict) -> list[str]:
+    weak = [f"{label}{report['scores'].get(k, '')}" for k, label in CRITERIA.items() if report["scores"].get(k) != "○"]
+    lines = [f"【添削{'済み' if report['used'] else 'できず・下書きのまま'}】判定：{report['verdict']}"
+             + "（送るには、読んでから「送付する」にしてください）"]
+    lines += [f"・{p[:160]}" for p in report["points"]]
+    if report["good"].strip():
+        lines.append(f"・残した良い所：{report['good'].strip()[:120]}")
+    lines.append("・下書きで弱かった所：" + ("、".join(weak) if weak else "なし（8つの基準すべて○）"))
+    return lines

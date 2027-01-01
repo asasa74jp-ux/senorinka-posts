@@ -68,7 +68,9 @@ if notion_sink and os.environ.get("ANTHROPIC_API_KEY", "").strip():
 
     # 糸よみ版の型を使う方（シートの「新しい鑑定書の型」＝自分だけ／全員／停止）
     kantei_writer = KanteiWriter(
-        notion_sink, new_style=lambda uid: store.get(max_age=30).enabled_for("新しい鑑定書の型", uid))
+        notion_sink, new_style=lambda uid: store.get(max_age=30).enabled_for("新しい鑑定書の型", uid),
+        # 添削を通す方（シートの「鑑定書の添削」＝自分だけ／全員／停止）
+        use_tensaku=lambda uid: store.get(max_age=30).enabled_for("鑑定書の添削", uid))
     kantei_writer.content = lambda: store.get(max_age=0)
 
 

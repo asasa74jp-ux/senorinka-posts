@@ -261,18 +261,24 @@ def create(inp: dict, recipe: dict[str, str], ask, card: dict | None = None) -> 
               f"\n\n# 無料鑑定の書き方ルール（上の決まりと食い違うときは上の決まりを優先する）\n"
               f"{recipe['free_reading_writing_rules.md']}"
               f"\n\n# お客様の声（何が心に届いたかの参考。言葉をそのまま写さない）\n{recipe['client_voices.md']}")
+
+    def assemble(result: dict) -> dict:
+        """項目をテンプレートに差し込んでチェックする（添削のあとにも同じものを使う）。"""
+        result = tidy(result)
+        document = build_document(recipe["itoyomi_template.txt"], inp, result, card)
+        n, problems, warnings = run_checks(result, document, inp, example, prompt)
+        return {"document": document, "chars": n, "problems": problems, "warnings": warnings, "result": result}
+
     best, problems = None, []
     for _attempt in range(base.MAX_RETRIES + 1):
         raw = ask(system, problems, SCHEMA)
         if (raw.get("safety") or "").strip():
             return {**common, "status": "要確認", "safety": raw["safety"].strip(), "card": card}
-        result = tidy(raw)
-        document = build_document(recipe["itoyomi_template.txt"], inp, result, card)
-        n, problems, warnings = run_checks(result, document, inp, example, prompt)
+        made = assemble(raw)
+        problems = made["problems"]
         if best is None or len(problems) < len(best["problems"]):
-            best = {"document": document, "chars": n, "problems": list(problems), "warnings": warnings,
-                    "review": review_reasons(inp, result),
-                    "silence": silence if result.get("contact_stopped") else None}
+            best = {**made, "assemble": assemble, "review": review_reasons(inp, made["result"]),
+                    "silence": silence if made["result"].get("contact_stopped") else None}
         if not problems:
             break
     return {**common, "status": "未合格" if best["problems"] else "合格", "card": card, **best}
