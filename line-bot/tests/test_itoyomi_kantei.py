@@ -71,17 +71,17 @@ def test_birth_formats():
     assert ito.age_of(date(2009, 1, 2), date(2027, 1, 1)) == 17
 
 
-def test_document_has_stars_and_card():
+def test_document_has_stars_and_no_card():
     out = make(values())
     doc = out["document"]
     assert out["status"] == "合格", out["problems"]
-    assert f"カードで視ると「{out['card']['name']}」" in doc and "これはhonneの文です。" in doc
+    assert out["card"] is None and "カード" not in doc.split("ご感想")[0] and "これはhonneの文です。" in doc
     assert "テスト様は太陽がやぎ座、月がみずがめ座にある方です。" in doc
     assert "彼は太陽がみずがめ座、月はさそり座あたりにある方です。" in doc
     assert "彼の沈黙は「迷いの沈黙」です。" in doc and "なぜお返事は届かないのか" in doc
     assert "「一つ」\n「二つ」\n「三つ」" in doc
     assert not any(c in doc for c in "━◆🌙🌌") and len(doc) <= 2501
-    assert out["card"]["name"] in summary_memo(out)
+    assert "なし（星から作成）" in summary_memo(out)
 
 
 def test_card_without_partner_birth():

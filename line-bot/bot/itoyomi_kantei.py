@@ -250,8 +250,8 @@ def create(inp: dict, recipe: dict[str, str], ask, card: dict | None = None) -> 
         return {**common, "status": "要確認", "card": None,
                 "safety": "ご本人が18歳未満で、お相手が成人の可能性があります。鑑定書は作っていません。"
                           "直接お返事して、必要なら相談窓口をご案内してください。"}
-    # お相手の本音は、いつもカードを1枚引いて視る（性質は星、本音はカード）
-    card = card or base.draw_card()
+    # カードは、お相手の生年月日がなく星で視られないときだけ引く
+    card = None if inp["partner_stars"] else (card or base.draw_card())
     materials = parse_materials(recipe["star_materials.txt"])
     silence = inp["silence_type"]
     values = {
