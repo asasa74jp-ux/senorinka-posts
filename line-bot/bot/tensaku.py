@@ -95,7 +95,7 @@ def extra_checks(result: dict, inp: dict, stars: dict, card: dict | None, new_st
 
 
 # 続くと機械が書いたように見える言い方と、鑑定書全体で使ってよい回数
-OVERUSED = {"ではなく": 2, "かもしれません": 1, "可能性": 2, "のでしょう": 3, "のだと思います": 2, "からこそ": 2,
+OVERUSED = {"ではなく": 2, "かもしれません": 1, "可能性": 2, "のでしょう": 3, "思います": 1, "からこそ": 2,
             "ではないでしょうか": 1, "静かに": 2, "そっと": 1, "心の奥": 2}
 COMMA_OK = ("では、", "けれど、", "でも、", "ただ、", "だから、", "そして、", "それなのに、", "それでも、", "その一方で、")
 
@@ -119,6 +119,8 @@ def style_notes(result: dict) -> list[str]:
     ends = [m[-4:] for m in re.findall(r"[^。！？\n]+(?=[。！？])", text)]
     if any(a == b == c for a, b, c in zip(ends, ends[1:], ends[2:])):
         notes.append("同じ語尾の文が3つ続いています。")
+    elif any(all(e.endswith("ます") for e in three) for three in zip(ends, ends[1:], ends[2:])):
+        notes.append("「ます」で終わる文が3つ続いています。「です」「でしょう」などを自然に混ぜてください。")
     periods = re.findall(r"\d+(?:か月|ヶ月|カ月|週間|年間|日間)", unicodedata.normalize("NFKC", text))
     again = [f"「{p}」{periods.count(p)}回" for p in dict.fromkeys(periods) if periods.count(p) > 2]
     if again:
