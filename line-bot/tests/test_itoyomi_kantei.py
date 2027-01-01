@@ -76,7 +76,7 @@ def test_document_has_stars_and_card():
     out = make(values())
     doc = out["document"]
     assert out["status"] == "合格", out["problems"]
-    assert f"引いたカードは「{out['card']['name']}」" in doc and "これはhonneの文です。" in doc
+    assert f"カードで視ると「{out['card']['name']}」" in doc and "これはhonneの文です。" in doc
     assert "テスト様は太陽がやぎ座、月がみずがめ座にある方です。" in doc
     assert "彼は太陽がみずがめ座、月はさそり座あたりにある方です。" in doc
     assert "彼の沈黙は「迷いの沈黙」です。" in doc and "なぜ連絡をくれないのか" in doc
@@ -87,7 +87,7 @@ def test_document_has_stars_and_card():
 
 def test_card_without_partner_birth():
     out = make(values(partner="彼"))
-    assert out["card"] and f"引いたカードは「{out['card']['name']}」" in out["document"]
+    assert out["card"] and f"カードで視ると「{out['card']['name']}」" in out["document"]
     assert "の沈黙は「" not in out["document"]
 
 

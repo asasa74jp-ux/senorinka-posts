@@ -175,8 +175,8 @@ def build_document(template: str, inp: dict, result: dict, card: dict | None) ->
         "client_stars": stars_line(f"{inp['name']}様", inp["client_stars"]),
         "partner_intro": (f"{partner}のことも、星から視ていきます。" if inp["partner_stars"]
                           else f"{partner}のことは、カードから視ていきます。"),
-        "card_block": (f"{partner}の本音を、カードで視ていきます。\n"
-                       f"引いたカードは「{card['name']}」の{card['position']}です。" if card else ""),
+        "card_block": (f"{partner}の本音をカードで視ると「{card['name']}」の{card['position']}が出てきました。"
+                       if card else ""),
         "partner_stars": stars_line(partner, inp["partner_stars"]),
         "question_line": ("それなのに、なぜ連絡をくれないのか。" if stopped
                           else "それなのに、なぜ言葉にしてくれないのか。"),
