@@ -443,6 +443,8 @@ def create_kanteisho(inp: dict, recipe: dict[str, str], ask, card: dict | None =
                     "relation": inp["relation"], "silence": silence}
         n, problems, warnings = run_checks(result, inp["name"], inp["partner"], example, filled_prompt, short)
         document = build_document(template, cta, result, values)
+        if inp["partner"] == "彼":  # 名前を聞いていないときの「彼さん」は不自然なので「彼」にする
+            document = document.replace("彼さん", "彼")
         left = [s for s in LEFTOVER.findall(document) if s not in json.dumps(result, ensure_ascii=False)]
         if left:
             problems.append(f"雛形に書き残しがあります：{'、'.join(dict.fromkeys(left))}")

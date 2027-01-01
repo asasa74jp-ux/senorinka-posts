@@ -58,3 +58,15 @@ def test_closed_switch():
     r, recs, _ = make({"診断の受付": "停止"})
     replies = r.handle_text("u1", APPLY)
     assert "お休み" in replies[0].text and not recs.receipts
+
+
+def test_no_kare_san_in_document(monkeypatch):
+    from bot import kantei
+    monkeypatch.setattr(kantei, "run_checks", lambda *a: (10, [], []))
+    monkeypatch.setattr(kantei, "build_document", lambda *a: "彼さんとの時間。彼氏さん")
+    monkeypatch.setattr(kantei, "check_silence", lambda *a: [])
+    recipe = {name: "x" for name in kantei.RECIPE_FILES}
+    inp = {"name": "Ai", "partner": "彼", "consult": "c", "pain": "p", "wish": "w",
+           "relation": "止まっている恋", "silent": False}
+    out = kantei.create_kanteisho(inp, recipe, lambda *a: {})
+    assert out["document"] == "彼との時間。彼氏さん"
