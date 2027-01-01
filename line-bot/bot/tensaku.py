@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 
 from . import itoyomi_kantei as ito
 from . import kantei as base
@@ -116,6 +117,13 @@ def style_notes(result: dict) -> list[str]:
     ends = [m[-4:] for m in re.findall(r"[^。！？\n]+(?=[。！？])", text)]
     if any(a == b == c for a, b, c in zip(ends, ends[1:], ends[2:])):
         notes.append("同じ語尾の文が3つ続いています。")
+    periods = re.findall(r"\d+(?:か月|ヶ月|カ月|週間|年間|日間)", unicodedata.normalize("NFKC", text))
+    again = [f"「{p}」{periods.count(p)}回" for p in dict.fromkeys(periods) if periods.count(p) > 2]
+    if again:
+        notes.append(f"同じ期間の話をくり返しています（2回までにする）：{'、'.join(again)}")
+    reason = str(result.get("silence_reason") or "")
+    if reason and "考えられ" not in reason:
+        notes.append("沈黙の理由は、最初に「こんな心の動きが考えられます。」と添えて、彼の気持ちを事実のように言い切らないでください。")
     return notes
 
 

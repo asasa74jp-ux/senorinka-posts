@@ -147,6 +147,10 @@ if notion_sink and access_token:
     interval = int(os.environ.get("DELIVERY_CHECK_SECONDS", "60"))
     if interval > 0:
         delivery.start(interval)
+        if kantei_writer:  # 再起動などで作成が途中で止まった受付を、自動で作り直す
+            from bot import recover
+
+            recover.start(kantei_writer)
 
 
 @app.get("/health")
