@@ -39,7 +39,7 @@ HUMAN_CHECKS = ["お相手に家庭がある可能性", "18歳未満の可能性
 FIELD_NAMES = {
     "situation": "相談のまとめ", "empathy": "共感", "kokoroatari": "心の声", "not_your_fault": "あなたは悪くない",
     "client_character": "相談者の性格", "partner_character": "彼の性格", "cold_reading": "人物像", "card_meaning": "カードの意味",
-    "answer": "結論", "silence_reason": "沈黙の理由", "honest": "正直な一言", "future": "望む未来", "cause": "結び目",
+    "answer": "結論", "honne": "彼の本音", "silence_reason": "沈黙の理由", "honest": "正直な一言", "future": "望む未来", "cause": "結び目",
     "advice": "心持ち", "encouragement": "励まし", "left_three": "まだお伝えしていない三つ", "cta_hook": "本鑑定への案内",
     "cta_reading": "本鑑定への見立て", "cta_proposal": "本鑑定への案内", "closing": "結び",
 }

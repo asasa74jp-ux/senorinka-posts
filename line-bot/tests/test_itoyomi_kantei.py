@@ -18,6 +18,9 @@ TEMPLATE = """{{name}}様、お待たせいたしました。
 {{partner_stars}}
 【partner_character】
 
+{{card_block}}
+【honne】
+
 【answer】
 
 {{question_line}}
@@ -69,20 +72,20 @@ def test_birth_formats():
     assert ito.age_of(date(2009, 1, 2), date(2027, 1, 1)) == 17
 
 
-def test_document_from_stars_without_card():
+def test_document_has_stars_and_card():
     out = make(values())
     doc = out["document"]
     assert out["status"] == "合格", out["problems"]
-    assert out["card"] is None and "タロット" not in doc
+    assert f"引いたカードは「{out['card']['name']}」" in doc and "これはhonneの文です。" in doc
     assert "テスト様は太陽がやぎ座、月がみずがめ座にある方です。" in doc
     assert "彼は太陽がみずがめ座、月はさそり座あたりにある方です。" in doc
     assert "彼の沈黙は「迷いの沈黙」です。" in doc and "なぜ連絡をくれないのか" in doc
     assert "「一つ」\n「二つ」" in doc and "・本音\n・時期\n・すること" in doc
     assert not any(c in doc for c in "━◆🌙🌌") and len(doc) <= 2001
-    assert "なし（星から作成）" in summary_memo(out)
+    assert out["card"]["name"] in summary_memo(out)
 
 
-def test_card_only_when_partner_birth_is_missing():
+def test_card_without_partner_birth():
     out = make(values(partner="彼"))
     assert out["card"] and f"引いたカードは「{out['card']['name']}」" in out["document"]
     assert "の沈黙は「" not in out["document"]

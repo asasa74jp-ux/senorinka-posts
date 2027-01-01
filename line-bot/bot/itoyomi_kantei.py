@@ -23,7 +23,7 @@ MOON_SHARE_MIN = 0.6  # 月の星座が一日の中で変わる日は、これ�
 ADULT_AGE = 18
 
 TEXT_FIELDS = ["situation", "empathy", "not_your_fault", "client_character", "partner_character", "answer",
-               "silence_reason", "honest", "future", "cta_hook", "closing"]
+               "honne", "silence_reason", "honest", "future", "cta_hook", "closing"]
 LIST_FIELDS = {"kokoroatari": 2, "left_three": 3}
 SCHEMA = {
     "type": "object",
@@ -173,9 +173,10 @@ def build_document(template: str, inp: dict, result: dict, card: dict | None) ->
     values = {
         "name": inp["name"], "partner": partner,
         "client_stars": stars_line(f"{inp['name']}様", inp["client_stars"]),
-        "partner_intro": (f"{partner}のお気持ちは、タロットから視ていきます。\n"
-                          f"引いたカードは「{card['name']}」の{card['position']}です。" if card
-                          else f"{partner}のことも、星から視ていきます。"),
+        "partner_intro": (f"{partner}のことも、星から視ていきます。" if inp["partner_stars"]
+                          else f"{partner}のことは、カードから視ていきます。"),
+        "card_block": (f"{partner}の本音を、カードで視ていきます。\n"
+                       f"引いたカードは「{card['name']}」の{card['position']}です。" if card else ""),
         "partner_stars": stars_line(partner, inp["partner_stars"]),
         "question_line": ("それなのに、なぜ連絡をくれないのか。" if stopped
                           else "それなのに、なぜ言葉にしてくれないのか。"),
@@ -248,8 +249,8 @@ def create(inp: dict, recipe: dict[str, str], ask, card: dict | None = None) -> 
         return {**common, "status": "要確認", "card": None,
                 "safety": "ご本人が18歳未満で、お相手が成人の可能性があります。鑑定書は作っていません。"
                           "直接お返事して、必要なら相談窓口をご案内してください。"}
-    # お相手の生年月日があるときはカードを引かない
-    card = None if inp["partner_stars"] else (card or base.draw_card())
+    # お相手の本音は、いつもカードを1枚引いて視る（性質は星、本音はカード）
+    card = card or base.draw_card()
     materials = parse_materials(recipe["star_materials.txt"])
     silence = inp["silence_type"]
     values = {
