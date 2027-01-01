@@ -34,8 +34,7 @@ TEMPLATE = """{{name}}様、お待たせいたしました。
 {{told}}をお伝えしました。
 
 {{#CTA}}
-【left_three】
-【cta_hook】
+【not_yet】
 【本鑑定希望】とお声がけください。
 {{/CTA}}
 
@@ -54,9 +53,9 @@ def values(partner="彼　1995年1月24日　生まれた時間はわからな�
 
 def answer(**over):
     base = {k: f"これは{k}の文です。" for k in ito.TEXT_FIELDS}
-    base |= {"answer": "結論からお伝えすると、好意の芽が視えました。", "kokoroatari": ["一つ", "「二つ」"],
-             "left_three": ["本音。", "・時期", "すること"], "contact_stopped": True, "review_reasons": [], "safety": "",
-             "empathy": "\n".join(f"これは{i}番目の、ながさを合わせるための文です。" for i in range(60))}
+    base |= {"answer": "結論からお伝えすると、好意の芽が視えました。", "kokoroatari": ["一つ", "「二つ」", "三つ"],
+             "contact_stopped": True, "review_reasons": [], "safety": "",
+             "empathy": "\n".join(f"これは{i}番目の、ながさを合わせるための文です。" for i in range(75))}
     return base | over
 
 
@@ -79,9 +78,9 @@ def test_document_has_stars_and_card():
     assert f"カードで視ると「{out['card']['name']}」" in doc and "これはhonneの文です。" in doc
     assert "テスト様は太陽がやぎ座、月がみずがめ座にある方です。" in doc
     assert "彼は太陽がみずがめ座、月はさそり座あたりにある方です。" in doc
-    assert "彼の沈黙は「迷いの沈黙」です。" in doc and "なぜ今お返事がないのでしょうか" in doc
-    assert "「一つ」\n「二つ」" in doc and "・本音\n・時期\n・すること" in doc
-    assert not any(c in doc for c in "━◆🌙🌌") and len(doc) <= 2001
+    assert "彼の沈黙は「迷いの沈黙」です。" in doc and "なぜお返事は届かないのか" in doc
+    assert "「一つ」\n「二つ」\n「三つ」" in doc
+    assert not any(c in doc for c in "━◆🌙🌌") and len(doc) <= 2501
     assert out["card"]["name"] in summary_memo(out)
 
 
@@ -98,13 +97,13 @@ def test_year_unknown_uses_sun_only():
 
 def test_contact_not_stopped_has_no_silence():
     doc = make(values(), contact_stopped=False)["document"]
-    assert "の沈黙は「" not in doc and "なぜ言葉にしてくれないのでしょうか" in doc and "沈黙の理由" not in doc
+    assert "の沈黙は「" not in doc and "なぜ言葉にしてくれないのか" in doc and "沈黙の理由" not in doc
 
 
 def test_too_long_and_star_names_are_caught():
-    out = make(values(), empathy="あ" * 2000, future="水星が動いています。")
+    out = make(values(), empathy="あ" * 3000, future="水星が動いています。")
     assert out["status"] == "未合格"
-    assert any("2000字" in p for p in out["problems"]) and any("水星" in p for p in out["problems"])
+    assert any("2500字" in p for p in out["problems"]) and any("水星" in p for p in out["problems"])
 
 
 def test_review_memo():

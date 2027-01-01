@@ -401,7 +401,8 @@ class NotionRecipe:
         """糸よみ版のレシピ（今までのレシピのページの中にある子ページ）。今までのレシピと合わせて返す。"""
         from . import itoyomi_kantei as ito
 
-        return {**self.get(max_age), **self._child(ito.RECIPE_TITLE, ito.RECIPE_FILES, max_age)}
+        return {**self.get(max_age), **self._child(ito.MATERIALS_TITLE, ito.MATERIALS_FILES, max_age),
+                **self._child(ito.RECIPE_TITLE, ito.RECIPE_FILES, max_age)}
 
     def get_tensaku(self, max_age: float = RECIPE_CACHE_SECONDS) -> dict[str, str]:
         """添削のルール（今までのレシピのページの中にある子ページ）。"""

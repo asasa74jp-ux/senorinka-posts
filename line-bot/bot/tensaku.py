@@ -42,6 +42,7 @@ FIELD_NAMES = {
     "answer": "結論", "honne": "彼の本音", "silence_reason": "沈黙の理由", "honest": "正直な一言", "future": "望む未来", "cause": "結び目",
     "advice": "心持ち", "encouragement": "励まし", "left_three": "まだお伝えしていない三つ", "cta_hook": "本鑑定への案内",
     "cta_reading": "本鑑定への見立て", "cta_proposal": "本鑑定への案内", "closing": "結び",
+    "questions": "冒頭の問い", "kantei_feeling": "鑑定師の気持ち", "other_answers": "残りの質問への答え", "not_yet": "まだ視えていないもの",
 }
 
 
@@ -123,7 +124,7 @@ def style_notes(result: dict) -> list[str]:
     if again:
         notes.append(f"同じ期間の話をくり返しています（2回までにする）：{'、'.join(again)}")
     reason = str(result.get("silence_reason") or "")
-    if reason and "考えられ" not in reason:
+    if reason and "考えられ" not in reason and "視え" not in reason and "ところがあります" not in reason:
         notes.append("沈黙の理由は、最初に「こんな心の動きが考えられます。」と添えて、彼の気持ちを事実のように言い切らないでください。")
     return notes
 

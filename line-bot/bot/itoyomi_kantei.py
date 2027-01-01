@@ -1,8 +1,8 @@
 """無料鑑定書の「糸よみ版」の型（2027年1月〜）。
 
-彼の性格と沈黙の理由を星から書き、時期と具体策は本鑑定に残す。見出しなし・全体2,000字以内。
+相談者の質問に必ず答え、時期と具体策は本鑑定に残す。見出しなし・全体2,500字以内。
 ・星座と沈黙タイプは、糸よみの結果かプログラムで決める（AIに計算させない。文に出すのもプログラム）
-・指示文・テンプレート・見本・星の材料は、Notionの非公開ページ「せのりんかBot 鑑定書レシピ 糸よみ版」から読む
+・指示文・テンプレート・見本・星の材料は、Notionの非公開ページ「…糸よみ版2」（星の材料は「…糸よみ版」）から読む
 ・「続いている関係」の方は今までの型を使い、見出しと記号だけ外す（strip_headings）
 """
 
@@ -16,15 +16,18 @@ from . import kantei as base
 from .records import now_jst
 from .stars import SIGNS, STARS, planet_signs
 
-RECIPE_TITLE = "せのりんかBot 鑑定書レシピ 糸よみ版"
-RECIPE_FILES = ["itoyomi_prompt.txt", "itoyomi_template.txt", "itoyomi_example.txt", "star_materials.txt"]
-TOTAL_RANGE = (1500, 2000)  # 鑑定書全体の字数（改行と固定文を含む）
+RECIPE_TITLE = "せのりんかBot 鑑定書レシピ 糸よみ版2"
+RECIPE_FILES = ["itoyomi_prompt.txt", "itoyomi_template.txt", "itoyomi_example.txt"]
+MATERIALS_TITLE = "せのりんかBot 鑑定書レシピ 糸よみ版"
+MATERIALS_FILES = ["star_materials.txt"]
+TOTAL_RANGE = (2000, 2500)  # 鑑定書全体の字数（改行と固定文を含む）
 MOON_SHARE_MIN = 0.6  # 月の星座が一日の中で変わる日は、これより長くいる星座だけ「〜あたり」と書く
 ADULT_AGE = 18
 
-TEXT_FIELDS = ["situation", "empathy", "not_your_fault", "client_character", "partner_character", "answer",
-               "honne", "silence_reason", "honest", "future", "cta_hook", "closing"]
-LIST_FIELDS = {"kokoroatari": 2, "left_three": 3}
+TEXT_FIELDS = ["situation", "questions", "empathy", "kantei_feeling", "not_your_fault", "client_character",
+               "partner_character", "answer", "honne", "silence_reason", "honest", "future", "other_answers",
+               "not_yet", "closing"]
+LIST_FIELDS = {"kokoroatari": 3}
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -161,8 +164,6 @@ def tidy(result: dict) -> dict:
         out[k] = one_sentence_per_line(str(result.get(k) or ""))
     out["kokoroatari"] = [s if s.startswith("「") else f"「{s}」"
                           for s in (x.strip() for x in result.get("kokoroatari") or []) if s]
-    out["left_three"] = ["・" + s.strip().lstrip("・- ").rstrip("。")
-                         for s in result.get("left_three") or [] if s.strip()]
     return out
 
 
@@ -178,9 +179,9 @@ def build_document(template: str, inp: dict, result: dict, card: dict | None) ->
         "card_block": (f"{partner}の本音をカードで視ると「{card['name']}」の{card['position']}が出てきました。"
                        if card else ""),
         "partner_stars": stars_line(partner, inp["partner_stars"]),
-        "question_line": ("では、なぜ今お返事がないのでしょうか。" if stopped
-                          else "では、なぜ言葉にしてくれないのでしょうか。"),
-        "silence_block": (f"{partner}の沈黙は「{silence['name']}」です。\n{silence['description']}"
+        "question_line": ("では、なぜお返事は届かないのか。" if stopped
+                          else "では、なぜ言葉にしてくれないのか。"),
+        "silence_block": (f"{partner}の沈黙は「{silence['name']}」です。"
                           if stopped and silence else ""),
         "told": f"{partner}のお気持ちと" + ("沈黙の理由" if stopped else "言葉にできない理由"),
     }
@@ -201,7 +202,7 @@ def run_checks(result: dict, document: str, inp: dict, example: str, prompt: str
     ai = "\n".join([result[k] for k in TEXT_FIELDS] + [s for k in LIST_FIELDS for s in result[k]])
     n, (low, high) = len(document.strip()), TOTAL_RANGE
     if inp["client_age"] is not None and inp["client_age"] < ADULT_AGE:
-        low = 1100  # 本鑑定の案内が入らないぶん短い
+        low = 1500  # 本鑑定の案内が入らないぶん短い
     if not low <= n <= high:
         problems.append(f"鑑定書全体が{n}字です（{low}〜{high}字。今より{'短く' if n > high else '長く'}してください）。")
     problems += base.check_name(document, inp["name"], inp["partner"])
