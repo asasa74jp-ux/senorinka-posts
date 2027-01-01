@@ -22,6 +22,76 @@ SETTINGS_MAX_AGE = 30  # 受付スイッチ・上限は、30秒以内の最新�
 ANSWER_MAX_CHARS = 2000
 OPEN_VALUES = {"受付中", "受付", "開始", "オン", "on", "はい", "yes"}
 
+# 糸よみアプリ（公式LINEの特典）が作る申し込み文
+ITOYOMI_MARK = "【糸よみ鑑定のお申し込み】"
+ITOYOMI_SAMPLE_MARK = "これは見本です"
+ITOYOMI_SAMPLE_TEXT = ("この申し込み文は、まだ見本のままです🌙\n"
+                       "糸よみのページで、あなたと彼の生年月日を入れて「ふたりの糸を詠む」を押してから、"
+                       "もう一度申し込み文を送ってくださいね。")
+# 糸よみの項目 → 受付記録・Notionの列名（無料鑑定の質問の「記録名」とそろえる）
+ITOYOMI_LABELS = ["流入元", "ご本人（お名前・生年月日）", "お相手様（お名前・生年月日）",
+                  "現状とお相手様との関係", "今一番苦しいこと", "本当はどうなりたいか・知りたいこと", "糸よみの結果"]
+ITOYOMI_QUESTIONS = ["知ったきっかけ", "あなたの生年月日", "彼の生年月日", "今のふたり",
+                     "今いちばんのお悩み", "なりたい未来", "糸よみの結果"]
+
+
+def clean_display_name(name: str) -> str:
+    """LINEの表示名から、絵文字や記号を外す（「🌹Ai🌹」→「Ai」）。"""
+    kept = "".join(ch for ch in unicodedata.normalize("NFKC", name or "")
+                   if unicodedata.category(ch)[0] in "LN" or ch in " ー・")
+    return kept.strip()[:20]
+
+
+def parse_itoyomi(raw_text: str) -> dict[str, str]:
+    """糸よみの申し込み文を「項目名→内容」にする。"""
+    fields: dict[str, str] = {}
+    summary = ""
+    for line in (raw_text or "").splitlines():
+        line = line.strip()
+        if line.startswith("■"):
+            body = line[1:].strip()
+            if body.startswith("【糸よみの結果】"):
+                summary = body.replace("【糸よみの結果】", "", 1).strip()
+                continue
+            key, sep, value = body.partition("：")
+            if not sep:
+                key, sep, value = body.partition(":")
+            if sep:
+                fields[key.strip()] = value.strip()
+    if summary:
+        fields["糸よみの結果"] = summary
+    return fields
+
+
+def source_of(value: str) -> str:
+    """「X（旧Twitter）の投稿」→「X」のように、Notionの流入元の選択肢にそろえる。"""
+    v = unicodedata.normalize("NFKC", value or "")
+    for choice in ("Threads", "Instagram", "note"):
+        if choice.lower() in v.lower():
+            return choice
+    if "X" in v or "Twitter" in v:
+        return "X"
+    return "その他"
+
+
+def itoyomi_answers(fields: dict[str, str], display_name: str = "") -> list[str]:
+    """申し込み文の内容を、無料鑑定と同じ並びの回答にする。"""
+    def get(key: str) -> str:
+        value = fields.get(key, "").strip()
+        return "" if value in ("（未記入）", "未選択") else value[:ANSWER_MAX_CHARS]
+
+    name = clean_display_name(display_name) or "お客"
+    his = get("彼の生年月日")
+    return [
+        source_of(get("知ったきっかけ")),
+        f"{name}　{get('あなたの生年月日')}".strip(),
+        f"彼　{his}" if his and his != "わからない" else "彼",
+        get("今のふたり"),
+        get("今いちばんのお悩み"),
+        get("なりたい未来"),
+        get("糸よみの結果"),
+    ]
+
 
 @dataclass
 class Reply:
@@ -75,9 +145,14 @@ class Router:
         text = content.text("あいさつ").replace("{お名前}", display_name.strip() or "お客")
         return [Reply(text, buttons[:13])]
 
-    def handle_text(self, user_id: str, raw_text: str) -> list[Reply]:
+    def handle_text(self, user_id: str, raw_text: str, name_of=None) -> list[Reply]:
+        """name_of(user_id) でLINEの表示名を取る（糸よみの申し込みで、お名前の代わりに使う）。"""
         content = self.store.get()
         text = normalize(raw_text)
+
+        # 0. 糸よみアプリの申し込み文なら、そのまま無料鑑定として受け付ける
+        if ITOYOMI_MARK in (raw_text or ""):
+            return self._itoyomi_apply(user_id, raw_text, name_of, content)
 
         # 1. 「おみくじ」「診断」に完全一致したら、何の途中でもそれを始める
         exact_action = next(
@@ -220,18 +295,47 @@ class Router:
         if closed:
             self.records.delete_session(user_id)
             return closed
+        labels = [q.label for q in content.questions]
+        replies = self._register(user_id, answers, labels, [q.text for q in content.questions], content)
+        self.records.delete_session(user_id)
+        return replies
 
+    # ---- 糸よみアプリからの申し込み ----
+    def _itoyomi_apply(self, user_id: str, raw_text: str, name_of, content: Content) -> list[Reply]:
+        if ITOYOMI_SAMPLE_MARK in raw_text:
+            return [Reply(content.text("糸よみ_見本のまま") or ITOYOMI_SAMPLE_TEXT)]
+        name = ""
+        if name_of is not None:
+            try:
+                name = name_of(user_id) or ""
+            except Exception:  # noqa: BLE001 - 名前が取れなくても受け付ける
+                name = ""
+        answers = itoyomi_answers(parse_itoyomi(raw_text), name)
+        self.state.clear(user_id)
+        try:
+            with self._diagnosis_lock:
+                self._end_session(user_id)  # 質問の途中だった場合は、申し込み文を優先する
+                content = self.store.get(max_age=SETTINGS_MAX_AGE)
+                closed = self._closed_reply(user_id, content)
+                if closed:
+                    return closed
+                return self._register(user_id, answers, ITOYOMI_LABELS, ITOYOMI_QUESTIONS, content)
+        except Exception:  # noqa: BLE001
+            log.exception("糸よみの申し込みの処理中にエラーが起きました")
+            return [Reply(content.text("診断_エラー"))]
+
+    def _register(self, user_id: str, answers: list[str], labels: list[str], questions: list[str],
+                  content: Content) -> list[Reply]:
+        """受付番号を決めて記録し、Notion・鑑定書づくりに渡す。呼ぶ側で _diagnosis_lock を持つこと。"""
         receipts = self.records.list_receipts()
         number = max((r.number for r in receipts), default=0) + 1
-        labels = [q.label for q in content.questions]
         at = now_jst()
         self.records.append_receipt(number, user_id, answers, at, labels)
         if self.on_receipt is not None:
             try:
-                self.on_receipt(number, user_id, answers, labels, [q.text for q in content.questions], at)
+                self.on_receipt(number, user_id, answers, labels, questions, at)
             except Exception:  # noqa: BLE001 - Notion側の不調で受付を失敗扱いにしない
                 log.exception("受付後の処理（Notionなど）でエラーが起きました")
-        self.records.delete_session(user_id)
 
         done = content.text("診断_受付完了").replace("{受付番号}", str(number))
         replies = [Reply(done)]

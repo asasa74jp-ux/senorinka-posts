@@ -141,7 +141,10 @@ def build_input(values: dict[str, str]) -> dict:
     consult, pain, wish = pick("現状"), pick("今一番"), pick("本当は")
     name = parse_name(me) or "お客"
     partner_name = parse_name(partner_raw)
-    partner = f"{partner_name}さん" if partner_name else "お相手さん"
+    if partner_name == "彼":  # 糸よみの申し込み（お相手の名前は聞いていない）
+        partner = "彼"
+    else:
+        partner = f"{partner_name}さん" if partner_name else "お相手さん"
     month, day = parse_month_day(partner_raw)
     whole = "\n".join([consult, pain, wish])
     return {

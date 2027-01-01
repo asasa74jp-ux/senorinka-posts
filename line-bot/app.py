@@ -162,7 +162,7 @@ def callback():
 def on_text(event: MessageEvent) -> None:
     user_id = getattr(event.source, "user_id", None) or "unknown"
     try:
-        replies = router.handle_text(user_id, event.message.text)
+        replies = router.handle_text(user_id, event.message.text, name_of=display_name)
         send_replies(event.reply_token, replies)
     except Exception:  # noqa: BLE001 - 1件の失敗でサーバーを落とさない
         log.exception("メッセージの処理中にエラーが起きました")
