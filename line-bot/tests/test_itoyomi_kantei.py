@@ -98,7 +98,7 @@ def test_year_unknown_uses_sun_only():
 
 def test_contact_not_stopped_has_no_silence():
     doc = make(values(), contact_stopped=False)["document"]
-    assert "の沈黙は「" not in doc and "なぜ言葉にしてくれないのか" in doc and "沈黙の理由" not in doc
+    assert "の沈黙は「" not in doc and "なぜ言葉にしてくれないのでしょうか" in doc and "沈黙の理由" not in doc
 
 
 def test_too_long_and_star_names_are_caught():
