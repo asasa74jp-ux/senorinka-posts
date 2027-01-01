@@ -1,7 +1,7 @@
 """「感想」と送られたときに、お礼のカードを1枚返す。
 
 - カードは大アルカナ22枚の正位置だけ。文は決まったもの（シートの「感想カード」タブ）を使い、AIには書かせない
-- お礼は1人1回。感想は「感想」タブに保存し、せのりんかさんのLINEに知らせる
+- お礼は1人1回。感想は「感想」タブに保存する（ふつうの感想では知らせを送らない）
 - 命・お金・苦情の言葉があるとき、鑑定書をまだ送っていない方には、自動で返さず知らせるだけにする
 - ログに、お名前と感想の中身を出さない
 """
@@ -91,20 +91,17 @@ class Feedback:
             return hold("自動返信なし（鑑定書が未送付）", "鑑定書をまだお送りしていない方から、感想が1件届きました。")
 
         applied = APPLY_WORD in text
-        extra = "\n【本鑑定希望】も入っています。お返事をお願いします。" if applied else ""
+        if applied:  # ふつうの感想では知らせない（「感想」タブで見る）。お返事が要るときだけ知らせる
+            self._tell("「感想」のメッセージに【本鑑定希望】が入っています。お返事をお願いします。")
         if not body_of(raw_text):
-            if applied:
-                self._tell("「感想」のメッセージに【本鑑定希望】が入っています。お返事をお願いします。")
             return [content.text("感想_一言お願い")]
         if any(r["ユーザーID"] == user_id and r["カード"] for r in rows):
             save("2回目の文")
-            self._tell("2回目の感想が1件届きました。" + extra)
             return [content.text("感想_2回目")]
         if not content.cards:
             return hold("自動返信なし（カードの文がない）", "感想が1件届きましたが、「感想カード」タブが読めませんでした。")
         card, message = self.rng.choice(content.cards)
         save("お礼カード", card)  # 先に記録する（2枚送らないため）
-        self._tell("感想が1件届き、お礼のカードをお返ししました。" + extra)
         thanks = (content.text("感想_お礼").replace("{お名前}", name or "お客")
                   .replace("{カード}", card).replace("{メッセージ}", message))
         return [thanks]

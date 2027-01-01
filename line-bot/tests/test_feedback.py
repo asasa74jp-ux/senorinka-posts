@@ -43,7 +43,7 @@ def test_card_once_then_second_text():
     assert "お礼に、Ai様へカードを1枚" in first and "{" not in first
     assert recs.feedback[0]["掲載"] == "掲載不可" and recs.feedback[0]["カード"] in first
     assert "1回まで" in send(r, "感想　もう一度 掲載OK")[0]
-    assert recs.feedback[1]["掲載"] == "掲載OK" and len(told) == 2
+    assert recs.feedback[1]["掲載"] == "掲載OK" and told == []
     assert "当たって" not in "".join(told)
 
 
