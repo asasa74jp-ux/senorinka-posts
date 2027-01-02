@@ -42,7 +42,7 @@ FIELD_NAMES = {
     "answer": "結論", "honne": "彼の本音", "silence_reason": "沈黙の理由", "honest": "正直な一言", "future": "望む未来", "cause": "結び目",
     "advice": "心持ち", "encouragement": "励まし", "left_three": "まだお伝えしていない三つ", "cta_hook": "本鑑定への案内",
     "cta_reading": "本鑑定への見立て", "cta_proposal": "本鑑定への案内", "closing": "結び",
-    "questions": "冒頭の問い", "kantei_feeling": "鑑定師の気持ち", "other_answers": "残りの質問への答え", "not_yet": "まだ視えていないもの",
+    "kantei_feeling": "鑑定師の気持ち", "other_answers": "残りの質問への答え", "not_yet": "まだ視えていないもの",
 }
 
 

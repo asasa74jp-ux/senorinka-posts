@@ -24,7 +24,7 @@ TOTAL_RANGE = (2000, 2500)  # 鑑定書全体の字数（改行と固定文を�
 MOON_SHARE_MIN = 0.6  # 月の星座が一日の中で変わる日は、これより長くいる星座だけ「〜あたり」と書く
 ADULT_AGE = 18
 
-TEXT_FIELDS = ["situation", "questions", "empathy", "kantei_feeling", "not_your_fault", "client_character",
+TEXT_FIELDS = ["situation", "empathy", "kantei_feeling", "not_your_fault", "client_character",
                "client_inner", "partner_character", "answer", "honne", "silence_reason", "honest", "future", "other_answers",
                "not_yet", "closing"]
 LIST_FIELDS = {"kokoroatari": 3, "paid_items": 3}  # paid_items は「本鑑定では」の3行
