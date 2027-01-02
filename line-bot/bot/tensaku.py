@@ -37,7 +37,7 @@ HUMAN_CHECKS = ["お相手に家庭がある可能性", "18歳未満の可能性
                 "強い不安・自分を強く責めている", "相談文の意味が二通りに読める"]
 # メモに英語の項目名が出ないように、日本語へ直す
 FIELD_NAMES = {
-    "situation": "相談のまとめ", "empathy": "共感", "kokoroatari": "心の声", "not_your_fault": "あなたは悪くない",
+    "situation": "相談のまとめ", "empathy": "共感", "kokoroatari": "心の声", "paid_items": "本鑑定で分かること", "not_your_fault": "あなたは悪くない",
     "client_character": "相談者の性格", "partner_character": "彼の性格", "client_inner": "相談者の内側", "cold_reading": "人物像", "card_meaning": "カードの意味",
     "answer": "結論", "honne": "彼の本音", "silence_reason": "沈黙の理由", "honest": "正直な一言", "future": "望む未来", "cause": "結び目",
     "advice": "心持ち", "encouragement": "励まし", "left_three": "まだお伝えしていない三つ", "cta_hook": "本鑑定への案内",

@@ -27,7 +27,7 @@ ADULT_AGE = 18
 TEXT_FIELDS = ["situation", "questions", "empathy", "kantei_feeling", "not_your_fault", "client_character",
                "client_inner", "partner_character", "answer", "honne", "silence_reason", "honest", "future", "other_answers",
                "not_yet", "closing"]
-LIST_FIELDS = {"kokoroatari": 3}
+LIST_FIELDS = {"kokoroatari": 3, "paid_items": 3}  # paid_items は「本鑑定では」の3行
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -168,6 +168,8 @@ def tidy(result: dict) -> dict:
         out[k] = one_sentence_per_line(str(result.get(k) or ""))
     out["kokoroatari"] = [s if s.startswith("「") else f"「{s}」"
                           for s in (x.strip() for x in result.get("kokoroatari") or []) if s]
+    out["paid_items"] = ["・" + s.strip().lstrip("・- ").rstrip("。")
+                         for s in result.get("paid_items") or [] if s.strip()]
     return out
 
 

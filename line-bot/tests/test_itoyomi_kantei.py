@@ -35,6 +35,7 @@ TEMPLATE = """{{name}}様、お待たせいたしました。
 
 {{#CTA}}
 【not_yet】
+【paid_items】
 【本鑑定希望】とお声がけください。
 {{/CTA}}
 
@@ -53,7 +54,7 @@ def values(partner="彼　1995年1月24日　生まれた時間はわからな�
 
 def answer(**over):
     base = {k: f"これは{k}の文です。" for k in ito.TEXT_FIELDS}
-    base |= {"answer": "結論からお伝えすると、好意の芽が視えました。", "kokoroatari": ["一つ", "「二つ」", "三つ"],
+    base |= {"answer": "結論からお伝えすると、好意の芽が視えました。", "kokoroatari": ["一つ", "「二つ」", "三つ"], "paid_items": ["本音。", "・時期", "未来"],
              "contact_stopped": True, "review_reasons": [], "safety": "",
              "empathy": "\n".join(f"これは{i}番目の、ながさを合わせるための文です。" for i in range(75))}
     return base | over
@@ -79,7 +80,7 @@ def test_document_has_stars_and_no_card():
     assert "テスト様は太陽がやぎ座、月がみずがめ座にある方です。" in doc
     assert "彼は太陽がみずがめ座、月はさそり座あたりにある方です。" in doc
     assert "彼の沈黙は「迷いの沈黙」です。" in doc and "なぜお返事は届かないのか" in doc
-    assert "「一つ」\n「二つ」\n「三つ」" in doc
+    assert "「一つ」\n「二つ」\n「三つ」" in doc and "・本音\n・時期\n・未来" in doc
     assert not any(c in doc for c in "━◆🌙🌌") and len(doc) <= 2501
     assert "なし（星から作成）" in summary_memo(out)
 
