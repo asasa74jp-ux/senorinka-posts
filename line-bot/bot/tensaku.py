@@ -95,7 +95,7 @@ def extra_checks(result: dict, inp: dict, stars: dict, card: dict | None, new_st
 
 
 # 続くと機械が書いたように見える言い方と、鑑定書全体で使ってよい回数
-OVERUSED = {"ではなく": 2, "かもしれません": 1, "可能性": 2, "のでしょう": 3, "思います": 1, "からこそ": 2,
+OVERUSED = {"ではなく": 2, "かもしれません": 1, "可能性": 2, "のでしょう": 2, "思います": 1, "からこそ": 2,
             "ではないでしょうか": 1, "静かに": 2, "そっと": 1, "心の奥": 2}
 COMMA_OK = ("では、", "けれど、", "でも、", "ただ、", "だから、", "そして、", "それなのに、", "それでも、", "その一方で、")
 
@@ -156,7 +156,7 @@ def build_system(out: dict, inp: dict, stars: dict, recipe: dict, guide: dict, r
         "card": f"「{card['name']}」の{card['position']}" if card else "なし（引いていない）",
         "silence_name": silence["name"] if silence else "なし",
         "under_18": "はい" if age is not None and age < ito.ADULT_AGE else "いいえ",
-        "length": (f"固定文と改行を入れた鑑定書全体で{ito.TOTAL_RANGE[0]}〜{ito.TOTAL_RANGE[1]}字（今は{out['chars']}字）" if new_style
+        "length": (f"固定文と改行を入れた鑑定書全体で{ito.TOTAL_RANGE[0]}〜{ito.TOTAL_RANGE[1]}字（今は{out['chars']}字）。上限は超えない。直すときは文を足したぶん必ずほかを削り、今より長くしない" if new_style
                    else f"cta_reading と cta_proposal を除いた項目の合計で1400〜1700字（今は{out['chars']}字）"),
         "problems": "\n".join(f"- {p}" for p in out["problems"] + out["warnings"] + style_notes(out["result"])) or "なし",
         "field_rules": recipe["itoyomi_prompt.txt" if new_style else "prompt.txt"],
